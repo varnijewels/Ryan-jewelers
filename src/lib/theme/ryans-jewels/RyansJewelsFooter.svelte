@@ -1,17 +1,7 @@
 <script lang="ts">
-	/**
-	 * Ryan Jewelers footer.
-	 *
-	 * Source frames
-	 *   desktop 1:6335 — USP strip 1:6338 (five items split by 1×130 rules),
-	 *           columns 1:6379, gold legal bar 1:6416
-	 *   tablet  63:40969 — USPs wrap 3 + 2, newsletter input goes full width
-	 *   mobile  77:107710 — USPs wrap 2 + 2 + 1, legal bar centres over two rows
-	 *
-	 * Copy and links come from ./footer-content.ts. The newsletter form is live
-	 * app logic — it goes through the shared `NewsletterRenderer`, the same
-	 * composable the stock footer uses, so nothing is reimplemented here.
-	 */
+	import { ArrowUpRight, LoaderCircle } from '@lucide/svelte'
+	import { Button } from '$lib/components/ui/button'
+	import { Input } from '$lib/components/ui/input'
 	import { NewsletterRenderer } from '$lib/core/composables/index.js'
 	import { ryansJewelsFooter } from './footer-content.js'
 	import { ryanContact } from './contact-content.js'
@@ -23,923 +13,233 @@
 
 	let email = $state('')
 	let agreed = $state(false)
-
-	const { logo, usps, columns, newsletter, legal } = ryansJewelsFooter
+	const { columns, newsletter, legal } = ryansJewelsFooter
 </script>
 
-<footer class="rj-foot">
-	<div class="rj-foot-main">
-		<div class="rj-foot-inner">
-			<div class="rj-foot-usps">
-				<ul class="rj-foot-usp-row">
-					{#each usps as usp (usp.key)}
-						<li
-							class="rj-foot-usp"
-							style="--w:{usp.width}px; --tw:{usp.titleWidth}px; --gap:{usp.iconGap}px"
-						>
-							<span class="rj-foot-usp-head">
-								{#if usp.icon === 'verify'}
-									<span class="rj-foot-verify" aria-hidden="true">
-										<img src="/ryans-jewels/footer/verify-ring.svg" alt="" />
-										<span>%</span>
-									</span>
-								{:else}
-									<img
-										class="rj-foot-usp-icon"
-										src={usp.icon}
-										alt=""
-										aria-hidden="true"
-										style="width:{usp.iconWidth}px; height:{usp.iconHeight}px"
-									/>
-								{/if}
-								<span class="rj-foot-usp-title">{usp.title}</span>
-							</span>
-							<span class="rj-foot-usp-text">{usp.text}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-
-			<div class="rj-foot-cols">
-				<div class="rj-foot-left">
-					<div class="rj-foot-brand">
-						<a class="rj-foot-brand-link" href="/">
-							<span class="rj-foot-mark" aria-hidden="true"><img src={logo} alt="" /></span>
-							<span class="rj-foot-brand-name">{brandName}</span>
+<footer class="rj-foot" aria-label={`${brandName} footer`}>
+	<div class="rj-foot-content">
+		<div class="rj-foot-main">
+			<div class="rj-foot-intro">
+				<div class="rj-foot-brand-block">
+					<a class="rj-foot-brand rj-foot-brand-name" href="/" aria-label={`${brandName} home`}>{brandName}</a>
+					<address class="rj-foot-contact">
+						<a href={ryanContact.directionsHref} target="_blank" rel="noopener noreferrer">
+							<span>{ryanContact.address}</span>
+							<span>{ryanContact.city}</span>
 						</a>
-						<p class="rj-foot-brand-text">{description}</p>
-						<address class="rj-foot-contact">
-							<a href={ryanContact.phoneHref}>{ryanContact.phone}</a>
-							<a href={ryanContact.directionsHref} target="_blank" rel="noopener noreferrer">{ryanContact.address}<br />{ryanContact.city}</a>
-							<a href="/contact-us">Store hours & directions →</a>
-						</address>
-					</div>
-
-					{#each columns as column (column.title)}
-						<nav
-							class="rj-foot-nav"
-							style="--w:{column.width}px; --gap:{column.gap}px"
-							aria-label={column.title}
-						>
-							<h2 class="rj-foot-nav-title">{column.title}</h2>
-							<ul class="rj-foot-nav-list">
-								{#each column.links as link (link.href + link.label)}
-									<li><a class="rj-foot-link" href={link.href}>{link.label}</a></li>
-								{/each}
-							</ul>
-						</nav>
-					{/each}
+						<a class="rj-foot-phone" href={ryanContact.phoneHref}>{ryanContact.phone}</a>
+					</address>
+					<p class="rj-foot-description">{description}</p>
+					<Button href="/contact-us" variant="plain" class="rj-foot-visit">
+						Visit our showroom <ArrowUpRight size={18} strokeWidth={1.4} aria-hidden="true" />
+					</Button>
 				</div>
 
-				<NewsletterRenderer bind:email>
-					{#snippet content({ loadingForSubmitting, subscribeToNewsletter })}
-						<div class="rj-foot-news">
-							<div class="rj-foot-news-block">
-								<h2 class="rj-foot-news-title">{newsletter.title}</h2>
-								<form
-									class="rj-foot-news-form"
-									onsubmit={(event) => {
-										event.preventDefault()
-										subscribeToNewsletter()
-									}}
-								>
-									<label class="sr-only" for="rj-foot-email">{newsletter.placeholder}</label>
-									<input
-										class="rj-foot-news-input"
+				<div class="rj-foot-news">
+					<NewsletterRenderer bind:email>
+						{#snippet content({ loadingForSubmitting, subscribeToNewsletter })}
+							<form
+								class="rj-foot-newsletter"
+								aria-label="Newsletter"
+								onsubmit={(event) => {
+									event.preventDefault()
+									if (agreed && !loadingForSubmitting) subscribeToNewsletter()
+								}}
+							>
+								<label class="rj-foot-email-label" for="rj-foot-email">{newsletter.title}</label>
+								<div class="rj-foot-email-row">
+									<Input
+										class="rj-foot-email"
 										id="rj-foot-email"
+										name="email"
 										type="email"
 										autocomplete="email"
 										required
 										placeholder={newsletter.placeholder}
 										bind:value={email}
 									/>
-									<button
-										class="rj-foot-news-button"
+									<Button
+										class="rj-foot-submit"
+										variant="plain"
 										type="submit"
+										aria-label="Subscribe"
 										disabled={loadingForSubmitting || !agreed}
 										aria-busy={loadingForSubmitting}
 									>
 										{#if loadingForSubmitting}
-											<span class="rj-foot-spinner" aria-hidden="true"></span>
+											<LoaderCircle class="rj-foot-spinner" size={20} aria-hidden="true" />
+										{:else}
+											<ArrowUpRight size={20} strokeWidth={1.4} aria-hidden="true" />
 										{/if}
-										{newsletter.button}
-									</button>
-								</form>
-							</div>
-
-							<div class="rj-foot-news-block">
+									</Button>
+								</div>
 								<label class="rj-foot-consent">
-									<input class="rj-foot-check" type="checkbox" bind:checked={agreed} />
-									<span>{newsletter.consent}</span>
+									<input type="checkbox" required bind:checked={agreed} />
+									<span>I agree to the <a href="/terms-and-conditions">Terms &amp; Conditions</a>.</span>
 								</label>
-								<p class="rj-foot-note">
-									{newsletter.note}<a class="rj-foot-note-link" href={newsletter.noteHref}
-										>{newsletter.noteLink}</a
-									>
-								</p>
-							</div>
-						</div>
-					{/snippet}
-				</NewsletterRenderer>
+								<p class="rj-foot-note">{newsletter.note}<a href={newsletter.noteHref}>{newsletter.noteLink}</a></p>
+							</form>
+						{/snippet}
+					</NewsletterRenderer>
+				</div>
+			</div>
+
+			<div class="rj-foot-navigation">
+				{#each columns as column (column.title)}
+					<nav class="rj-foot-column" aria-label={column.title}>
+						<h2>{column.title}</h2>
+						<ul>
+							{#each column.links as link (link.href + link.label)}
+								<li><a href={link.href}>{link.label}</a></li>
+							{/each}
+						</ul>
+					</nav>
+				{/each}
 			</div>
 		</div>
-	</div>
 
-	<div class="rj-foot-legal">
-		<div class="rj-foot-legal-inner">
-			<p class="rj-foot-copy">
-				<span>{legal.year}</span>
-				<span aria-hidden="true">©</span>
-				<span>{brandName} {legal.rights}</span>
-			</p>
-			<nav class="rj-foot-legal-links" aria-label="Legal">
-				{#each legal.links as link (link.label)}
-					<a href={link.href}>{link.label}</a>
-				{/each}
+		<div class="rj-foot-meta">
+			<nav class="rj-foot-policies" aria-label="Legal">
+				{#each legal.links as link (link.label)}<a href={link.href}>{link.label}</a>{/each}
 			</nav>
+			<p>© {legal.year} {brandName}. {legal.rights}</p>
+		</div>
+
+		<div class="rj-foot-wordmark-frame" aria-hidden="true">
+			<div
+				class="rj-foot-wordmark"
+				role="presentation"
+				onpointermove={(event) => {
+					const bounds = event.currentTarget.getBoundingClientRect()
+					event.currentTarget.style.setProperty('--light-x', `${event.clientX - bounds.left}px`)
+					event.currentTarget.style.setProperty('--light-y', `${event.clientY - bounds.top}px`)
+				}}
+			>
+				<svg viewBox="0 0 1200 190" focusable="false">
+					<text x="0" y="145" textLength="1200" lengthAdjust="spacingAndGlyphs">{brandName}</text>
+				</svg>
+				<svg class="rj-foot-wordmark-light" viewBox="0 0 1200 190" focusable="false">
+					<text x="0" y="145" textLength="1200" lengthAdjust="spacingAndGlyphs">{brandName}</text>
+				</svg>
+			</div>
 		</div>
 	</div>
 </footer>
 
 <style>
-	.rj-foot-contact { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font: normal 13px/1.6 var(--font-body); }
-	.rj-foot-contact a { color: inherit; text-decoration: none; }
-	.rj-foot-contact a:hover { text-decoration: underline; }
-	/* 1:6336 — the footer body shares the #fafafa band with the Instagram strip. */
 	.rj-foot {
-		width: 100%;
-		background: #fafafa;
-	}
-
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
-
-	/* 1:6337 — 59/28 gutters, 40 between the USP strip and the columns. */
-	.rj-foot-inner {
-		display: flex;
-		flex-direction: column;
-		gap: 40px;
-		margin: 0 auto;
-		padding: 28px 59px 32px;
-	}
-
-	/* ---- USP strip ------------------------------------------------------ */
-	.rj-foot-usps {
-		display: flex;
-		flex-direction: column;
-		gap: 25px;
-		width: 100%;
-		padding-bottom: 25px;
-		border-bottom: 1px solid #e1e1e1;
-	}
-
-	/* 1:6339 — five columns separated by 1×130 #d9d9d9 rules, gap 35. */
-	.rj-foot-usp-row {
-		display: flex;
-		align-items: flex-start;
-		gap: 35px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.rj-foot-usp {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		flex: 1 1 var(--w);
-		min-width: 0;
-	}
-
-	.rj-foot-usp + .rj-foot-usp {
-		border-left: 1px solid #d9d9d9;
-		padding-left: 35px;
-		margin-left: 0;
-	}
-
-	.rj-foot-usp-head {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--gap);
-		width: var(--tw);
-	}
-
-	.rj-foot-usp-icon {
-		display: block;
-		flex-shrink: 0;
-		object-fit: contain;
-		object-position: left center;
-	}
-
-	/* 1:6352 — a %-sign centred in the vuesax verify rosette. */
-	.rj-foot-verify {
-		position: relative;
-		display: block;
-		width: 30px;
-		height: 30px;
-		flex-shrink: 0;
-	}
-
-	.rj-foot-verify img {
-		position: absolute;
-		inset: 8.3%;
-		width: 83.4%;
-		height: 83.4%;
-	}
-
-	.rj-foot-verify span {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-family: 'Rozha One', var(--font-heading, serif);
-		font-size: 16px;
-		line-height: 1;
-		color: var(--rj-gold, #cca646);
-	}
-
-	.rj-foot-usp-title {
-		font-family: 'Rozha One', var(--font-heading, serif);
-		font-size: 18px;
-		line-height: normal;
-		color: #000;
-	}
-
-	.rj-foot-usp-text {
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 14px;
-		line-height: normal;
 		color: var(--rj-ink, #404040);
+		background: var(--rj-cream, #faf6ea);
+		border-top: 1px solid var(--rj-rule, #e1d6be);
+		font-family: var(--font-body, 'Figtree', sans-serif);
 	}
-
-	/* ---- columns -------------------------------------------------------- */
-	.rj-foot-cols {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 40px;
-		row-gap: 30px;
-		width: 100%;
-	}
-
-	.rj-foot-left {
-		display: flex;
-		align-items: flex-start;
-		gap: 45px;
-	}
-
+	.rj-foot a { text-decoration: none; }
+	.rj-foot-content { max-width: 1880px; margin-inline: auto; padding-inline: 60px; }
+	.rj-foot-main { display: grid; grid-template-columns: 1fr 1fr; }
+	.rj-foot-intro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 32px; min-width: 0; padding: 64px 48px 48px 0; }
+	.rj-foot-brand-block { min-width: 0; }
 	.rj-foot-brand {
-		display: flex;
-		flex-direction: column;
-		gap: 15px;
-		width: 314px;
-		flex-shrink: 0;
-	}
-
-	.rj-foot-brand-link {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		text-decoration: none;
-	}
-
-	/* Same crop as the header mark (1:6383). */
-	.rj-foot-mark {
-		position: relative;
-		display: block;
-		width: 55px;
-		height: 52px;
-		flex-shrink: 0;
-		overflow: hidden;
-	}
-
-	.rj-foot-mark img {
-		position: absolute;
-		left: -59.69%;
-		top: -39%;
-		width: 206.72%;
-		height: 221.3%;
-		max-width: none;
-	}
-
-	.rj-foot-brand-name {
-		font-family: 'Inria Serif', var(--font-heading, serif);
-		font-size: 26px;
-		line-height: normal;
-		color: var(--rj-gold, #cca646);
-		white-space: nowrap;
-	}
-
-	.rj-foot-brand-text {
-		margin: 0;
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 16px;
-		line-height: normal;
-		color: #505050;
-	}
-
-	.rj-foot-nav {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		width: var(--w);
-		flex-shrink: 0;
-	}
-
-	.rj-foot-nav-title {
-		margin: 0;
-		font-family: 'Rozha One', var(--font-heading, serif);
-		font-size: 25px;
-		font-weight: 400;
-		line-height: normal;
-		letter-spacing: 0.75px;
-		text-transform: uppercase;
-		color: var(--rj-heading, #202020);
-	}
-
-	.rj-foot-nav-list {
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.rj-foot-link {
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 16px;
-		line-height: normal;
-		color: #505050;
-		text-decoration: none;
-		white-space: nowrap;
-		transition: color 0.18s ease;
-	}
-
-	.rj-foot-link:hover {
-		color: var(--rj-gold, #cca646);
-	}
-
-	/* ---- newsletter ----------------------------------------------------- */
-	/*
-	 * 397 / 1321 of the row. `min-width` is what makes the column drop to its
-	 * own line once the fixed link columns stop leaving it enough room —
-	 * without it the footer overflowed the viewport around 1024.
-	 */
-	.rj-foot-news {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		flex: 0 1 30.0530%;
-		min-width: min(340px, 100%);
-	}
-
-	.rj-foot-news-block {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		width: 100%;
-	}
-
-	.rj-foot-news-title {
-		margin: 0;
-		font-family: 'Rozha One', var(--font-heading, serif);
-		font-size: 23px;
-		font-weight: 400;
-		line-height: normal;
-		letter-spacing: normal;
-		text-transform: uppercase;
-		color: var(--rj-heading, #202020);
-	}
-
-	/* 1:6407 — 285×45 field beside a 106×45 gold button, gap 5, radius 3. */
-	.rj-foot-news-form {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		width: 100%;
-	}
-
-	.rj-foot-news-input {
-		flex: 1 1 auto;
-		min-width: 0;
-		height: 45px;
-		padding: 0 14px;
-		border: 1px solid #e1e1e1;
-		border-radius: 3px;
-		background: #fff;
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 14px;
-		color: var(--rj-heading, #202020);
-	}
-
-	.rj-foot-news-input::placeholder {
-		color: #a8a8a8;
-	}
-
-	.rj-foot-news-input:focus-visible {
-		outline: none;
-		border-color: var(--rj-gold, #cca646);
-	}
-
-	.rj-foot-news-button {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		width: 106px;
-		height: 45px;
-		flex-shrink: 0;
-		padding: 10px 14px;
-		border: 0;
-		border-radius: 3px;
-		background: var(--rj-gold, #cca646);
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 14px;
-		font-weight: 700;
-		line-height: 24px;
-		letter-spacing: -0.084px;
-		color: #fff;
-		cursor: pointer;
-		white-space: nowrap;
-		transition: filter 0.18s ease;
+		min-height: 44px;
+		margin-bottom: 24px;
+		color: #987425;
+		font: 400 30px/1.2 'Inria Serif', var(--font-heading, serif);
+		font-size: clamp(24px, 1.6vw, 30px);
+		letter-spacing: .06em;
+		text-transform: uppercase;
 	}
-
-	.rj-foot-news-button:hover:not(:disabled) {
-		filter: brightness(0.94);
-	}
-
-	.rj-foot-news-button:disabled {
-		opacity: 1;
-		cursor: not-allowed;
-	}
-
-	.rj-foot-spinner {
-		width: 14px;
-		height: 14px;
-		border: 2px solid rgba(255, 255, 255, 0.4);
-		border-top-color: #fff;
-		border-radius: 50%;
-		animation: rj-foot-spin 0.7s linear infinite;
-	}
-
-	@keyframes rj-foot-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-	.rj-foot-consent {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		cursor: pointer;
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 14px;
-		line-height: normal;
-		color: #505050;
-	}
-
-	/* 1:6413 — 17×17 white box, 1px #505050, radius 3. */
-	.rj-foot-check {
-		width: 17px;
-		height: 17px;
-		flex-shrink: 0;
-		margin: 0;
-		border: 1px solid #505050;
-		border-radius: 3px;
-		accent-color: var(--rj-gold, #cca646);
-	}
-
-	.rj-foot-note {
-		margin: 0;
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 14px;
-		line-height: normal;
-		color: #505050;
-	}
-
-	.rj-foot-note-link {
-		color: var(--rj-gold, #cca646);
-		text-decoration: none;
-	}
-
-	.rj-foot-note-link:hover {
-		text-decoration: underline;
-	}
-
-	/* ---- legal bar ------------------------------------------------------ */
-	/* 1:6416 — gold band, 61/12 padding, 16px white capitalised text. */
-	.rj-foot-legal {
-		width: 100%;
-		padding: 12px 61px;
-		background: var(--rj-gold, #cca646);
-	}
-
-	.rj-foot-legal-inner {
-		display: flex;
-		align-items: center;
+	.rj-foot-contact { color: var(--rj-ink-2, #606060); font-size: 14px; font-style: normal; line-height: 1.8; }
+	.rj-foot-contact span { display: block; }
+	.rj-foot-contact .rj-foot-phone { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; color: var(--rj-heading, #202020); }
+	.rj-foot-description { max-width: 400px; margin: 20px 0 24px; font: 400 18px/1.5 var(--font-heading, serif); }
+	.rj-foot-description, .rj-foot-wordmark text { font-family: var(--font-heading, serif) !important; }
+	.rj-foot :global(.rj-foot-visit) {
 		justify-content: space-between;
-		gap: 24px;
-		width: 100%;
-		margin: 0 auto;
-		font-family: 'Sarala', var(--font-body, sans-serif);
-		font-size: 16px;
-		line-height: normal;
-		text-transform: capitalize;
+		gap: 36px;
+		min-height: 48px;
+		padding: 12px 24px;
+		border: 1px solid #896b2c;
+		border-radius: 3px;
+		background: #896b2c;
 		color: #fff;
+		font-size: 14px;
+		font-weight: 400;
 	}
-
-	.rj-foot-copy {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		margin: 0;
+	.rj-foot :global(.rj-foot-visit:hover) { background: #71551f; }
+	.rj-foot-news { min-width: 0; padding-top: 8px; }
+	.rj-foot-newsletter { max-width: 400px; margin: 0; }
+	.rj-foot-email-label { display: block; margin-bottom: 10px; color: #896b2c; font-size: 18px; font-weight: 700; }
+	.rj-foot-email-row { display: flex; align-items: center; border-bottom: 1px solid #ac8735; }
+	.rj-foot :global(.rj-foot-email) {
+		flex: 1;
+		min-width: 0;
+		height: 52px;
+		padding: 10px 4px;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		background: transparent;
+		color: var(--rj-heading, #202020);
+		font: inherit;
+		font-size: 16px;
 	}
-
-	.rj-foot-legal-links {
-		display: flex;
-		align-items: center;
-		gap: 25px;
+	.rj-foot :global(.rj-foot-email::placeholder) { color: var(--rj-ink-2, #606060); opacity: 1; }
+	.rj-foot :global(.rj-foot-submit) { flex: 0 0 48px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #8b6b29; box-shadow: none; }
+	.rj-foot :global(.rj-foot-submit:hover:not(:disabled)) { background: #eadcb8; }
+	.rj-foot :global(.rj-foot-submit:disabled) { opacity: .45; }
+	.rj-foot-consent { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; color: var(--rj-ink-2, #606060); font-size: 12px; cursor: pointer; }
+	.rj-foot-consent input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: #987425; }
+	.rj-foot-consent a, .rj-foot-note a { text-decoration: underline; text-underline-offset: 3px; }
+	.rj-foot-note { margin: 0; color: var(--rj-ink-2, #606060); font-size: 12px; line-height: 1.7; }
+	.rj-foot-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: center; justify-items: center; gap: 28px; padding: 64px 48px; border-left: 1px solid var(--rj-rule, #e1d6be); }
+	.rj-foot-column { min-width: 0; text-align: left; }
+	.rj-foot-column h2 { margin: 0 0 8px; color: #896b2c; font: 500 16px/1.6 var(--font-body, sans-serif); letter-spacing: .14em; text-transform: uppercase; }
+	.rj-foot-column ul { margin: 0; padding: 0; list-style: none; }
+	.rj-foot-column a { display: inline-flex; align-items: center; min-height: 37px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+	.rj-foot-contact a, .rj-foot-column a, .rj-foot-policies a, .rj-foot-note a, .rj-foot-consent a { color: inherit; }
+	.rj-foot a:not(.rj-foot-brand):hover { text-decoration: underline; text-underline-offset: 4px; }
+	.rj-foot :global(:focus-visible) { outline: 2px solid #8b6b29; outline-offset: 4px; box-shadow: none; }
+	.rj-foot-meta { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 24px; border-top: 1px solid var(--rj-rule, #e1d6be); color: var(--rj-ink-2, #606060); font-size: 14px; }
+	.rj-foot-policies { display: flex; flex-wrap: wrap; gap: 0 24px; }
+	.rj-foot-policies a { display: inline-flex; align-items: center; min-height: 44px; }
+	.rj-foot-meta p { margin: 0; }
+	.rj-foot-wordmark-frame { padding-block: 16px 24px; border-top: 1px solid var(--rj-rule, #e1d6be); overflow: hidden; container-type: inline-size; }
+	.rj-foot-wordmark { position: relative; color: #dfcfa8; font: 400 160px/1 var(--font-heading, serif); letter-spacing: -.06em; text-transform: uppercase; user-select: none; }
+	.rj-foot-wordmark svg { width: 100%; height: auto; }
+	.rj-foot-wordmark > svg:first-child { display: block; }
+	.rj-foot-wordmark text { fill: currentColor; }
+	.rj-foot-wordmark-light { display: none; position: absolute; inset: 0; color: #987425; opacity: 0; mask-image: radial-gradient(ellipse 180px 150px at var(--light-x, 50%) var(--light-y, 50%), #000 12%, transparent 100%); transition: opacity .25s ease; pointer-events: none; }
+	.rj-foot :global(.rj-foot-spinner) { animation: rj-foot-spin .8s linear infinite; }
+	@keyframes rj-foot-spin { to { transform: rotate(360deg); } }
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.rj-foot-wordmark-light { display: block; }
+		.rj-foot-wordmark:hover .rj-foot-wordmark-light { opacity: 1; }
 	}
-
-	.rj-foot-legal-links a {
-		color: inherit;
-		text-decoration: none;
-		white-space: nowrap;
+	@media (max-width: 1199px) {
+		.rj-foot-content { padding-inline: 40px; }
+		.rj-foot-main { grid-template-columns: 1fr; }
+		.rj-foot-intro { gap: 48px; padding: 48px 0 40px; }
+		.rj-foot-navigation { padding: 36px 0; border-left: 0; border-top: 1px solid var(--rj-rule, #e1d6be); }
+		.rj-foot-meta { align-items: start; flex-direction: column; gap: 8px; }
 	}
-
-	.rj-foot-legal-links a:hover {
-		text-decoration: underline;
+	@media (pointer: coarse) {
+		.rj-foot-column a { min-height: 44px; }
 	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.rj-foot-spinner {
-			animation-duration: 1.6s;
-		}
-	}
-
-	@media (max-width: 1279px) {
-		.rj-foot-inner {
-			padding: 28px 40px 32px;
-		}
-
-		.rj-foot-left {
-			flex: 1 1 auto;
-			gap: 32px;
-		}
-
-		.rj-foot-usp-row {
-			flex-wrap: wrap;
-			row-gap: 25px;
-		}
-	}
-
-	/* ---- tablet 744 (63:40969) ------------------------------------------ */
-	@media (max-width: 1023px) {
-		.rj-foot-inner {
-			max-width: 744px;
-			gap: 20px;
-			padding: 25px 24px;
-		}
-
-		/* 63:40974 + 63:41001 — the strip wraps 3 + 2. */
-		.rj-foot-usps {
-			padding-bottom: 16px;
-		}
-
-		.rj-foot-usp-row {
-			display: grid;
-			grid-template-columns: repeat(6, 1fr);
-			column-gap: 24px;
-			row-gap: 16px;
-		}
-
-		.rj-foot-usp {
-			position: relative;
-			grid-column: span 2;
-			width: auto;
-			min-width: 0;
-		}
-
-		.rj-foot-usp + .rj-foot-usp {
-			padding-left: 0;
-			border-left: 0;
-		}
-
-		.rj-foot-usp:nth-child(4) {
-			grid-column: 2 / span 2;
-		}
-
-		.rj-foot-usp:nth-child(5) {
-			grid-column: 4 / span 2;
-		}
-
-		.rj-foot-usp:nth-child(2)::before,
-		.rj-foot-usp:nth-child(3)::before,
-		.rj-foot-usp:nth-child(5)::before {
-			content: '';
-			position: absolute;
-			top: 0;
-			left: -12px;
-			width: 1px;
-			height: 130px;
-			background: #d9d9d9;
-		}
-
-		.rj-foot-usp-head {
-			width: auto;
-		}
-
-		.rj-foot-usp-title {
-			font-size: 16px;
-		}
-
-		.rj-foot-usp-text {
-			font-size: 12px;
-		}
-
-		.rj-foot-cols {
-			flex-direction: column;
-			gap: 30px;
-		}
-
-		.rj-foot-left {
-			display: grid;
-			width: 100%;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 25px;
-		}
-
-		.rj-foot-brand {
-			grid-column: 1 / -1;
-			width: 293px;
-		}
-
-		.rj-foot-brand-name {
-			font-size: 24px;
-		}
-
-		.rj-foot-brand-text {
-			font-size: 14px;
-		}
-
-		.rj-foot-link {
-			font-size: 12px;
-		}
-
-		.rj-foot-nav {
-			width: auto;
-		}
-
-		.rj-foot-nav-title {
-			font-size: 22px;
-		}
-
-		/* 63:41043 — the field spans the row with the button pinned right. */
-		.rj-foot-news {
-			width: 100%;
-		}
-
-		.rj-foot-news-title {
-			font-size: 21px;
-		}
-
-		.rj-foot-news-button {
-			width: 142px;
-		}
-
-		.rj-foot-legal {
-			padding: 13px 25px;
-		}
-
-		.rj-foot-legal-inner {
-			max-width: 694px;
-			font-size: 14px;
-		}
-
-		.rj-foot-legal-links {
-			gap: 15px;
-			font-size: 12px;
-		}
-	}
-
-	/* ---- mobile 412 (77:107710) ----------------------------------------- */
 	@media (max-width: 639px) {
-		.rj-foot {
-			display: flex;
-			flex-direction: column;
-			gap: 20px;
-		}
-
-		.rj-foot-inner {
-			gap: 20px;
-			padding: 0 20px;
-		}
-
-		.rj-foot-usps {
-			padding-bottom: 20px;
-		}
-
-		/* 77:107713 → exact 2 + 2 + 1 USP grid. */
-		.rj-foot-usp-row {
-			grid-template-columns: 154px 159px;
-			justify-content: space-between;
-			column-gap: 0;
-			row-gap: 20px;
-		}
-
-		.rj-foot-usp {
-			grid-column: auto;
-		}
-
-		.rj-foot-usp:nth-child(1),
-		.rj-foot-usp:nth-child(3) {
-			width: 154px;
-		}
-
-		.rj-foot-usp:nth-child(2),
-		.rj-foot-usp:nth-child(5) {
-			width: 159px;
-		}
-
-		.rj-foot-usp:nth-child(5) {
-			grid-column: auto;
-		}
-
-		.rj-foot-usp:nth-child(4) {
-			grid-column: 2;
-			width: 136px;
-		}
-
-		.rj-foot-usp:nth-child(3)::before,
-		.rj-foot-usp:nth-child(5)::before {
-			display: none;
-		}
-
-		.rj-foot-usp:nth-child(2)::before,
-		.rj-foot-usp:nth-child(4)::before {
-			content: '';
-			position: absolute;
-			top: 0;
-			display: block;
-			left: -30px;
-			width: 1px;
-			height: 96px;
-			background: #d9d9d9;
-		}
-
-		.rj-foot-usp-title {
-			font-size: 16px;
-		}
-
-		.rj-foot-usp-text {
-			font-size: 12px;
-			line-height: 16px;
-		}
-
-		.rj-foot-usp:first-child .rj-foot-usp-text {
-			line-height: 15.5px;
-		}
-
-		.rj-foot-verify {
-			width: 28px;
-			height: 28px;
-		}
-
-		.rj-foot-cols {
-			gap: 20px;
-		}
-
-		.rj-foot-left {
-			flex-direction: column;
-			gap: 20px;
-		}
-
-		.rj-foot-brand,
-		.rj-foot-nav {
-			width: 100%;
-		}
-
-		/* Link columns sit side by side below the full-width brand block. */
-		.rj-foot-left {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			column-gap: 10px;
-			row-gap: 20px;
-		}
-
-		.rj-foot-brand {
-			grid-column: 1 / -1;
-			gap: 12px;
-		}
-
-		.rj-foot-nav:nth-of-type(1) {
-			grid-column: 1;
-		}
-
-		.rj-foot-nav:nth-of-type(2) {
-			grid-column: 2;
-		}
-
-		.rj-foot-nav:nth-of-type(3) {
-			grid-column: 3;
-		}
-
-		.rj-foot-mark {
-			width: 32px;
-			height: 30px;
-		}
-
-		.rj-foot-brand-name {
-			font-size: 18px;
-		}
-
-		.rj-foot-brand-text {
-			font-size: 12px;
-		}
-
-		.rj-foot-nav-title {
-			font-size: 18px;
-		}
-
-		.rj-foot-nav-list {
-			gap: 10px;
-		}
-
-		.rj-foot-nav:first-of-type .rj-foot-nav-list {
-			gap: 4px;
-		}
-
-		.rj-foot-nav-list li {
-			font-size: 12px;
-			line-height: 20px;
-		}
-
-		.rj-foot-link {
-			font-size: 12px;
-			white-space: normal;
-		}
-
-		.rj-foot-news-title {
-			font-size: 16px;
-		}
-
-		.rj-foot-news-block {
-			gap: 10px;
-		}
-
-		.rj-foot-news-input,
-		.rj-foot-news-button {
-			height: 40px;
-		}
-
-		.rj-foot-news-button {
-			width: 124px;
-		}
-
-		.rj-foot-note,
-		.rj-foot-consent {
-			font-size: 12px;
-		}
-
-		/* 77:107789 — the legal bar centres over two rows. */
-		.rj-foot-legal {
-			padding: 16.75px 20px;
-		}
-
-		.rj-foot-legal-inner {
-			flex-direction: column;
-			gap: 10px;
-			font-size: 12px;
-			text-align: center;
-		}
-
-		.rj-foot-copy {
-			justify-content: center;
-			flex-wrap: wrap;
-		}
-
-		.rj-foot-legal-links {
-			gap: 15px;
-		}
+		.rj-foot-content { padding-inline: 24px; }
+		.rj-foot-intro { display: block; padding: 40px 0 24px; }
+		.rj-foot-brand { margin-bottom: 20px; font-size: 26px; }
+		.rj-foot-news { padding-top: 32px; }
+		.rj-foot-newsletter { max-width: none; }
+		.rj-foot-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; padding-block: 32px; }
+		.rj-foot-column:last-child { grid-column: 1 / -1; }
+		.rj-foot-column:last-child ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+		.rj-foot-policies { gap: 0 20px; }
+		.rj-foot-meta { padding-block: 20px; }
+		.rj-foot-wordmark-frame { padding-block: 16px 20px; }
 	}
-	@media (max-width: 359px) {
-		.rj-foot-usp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-		.rj-foot-usp:nth-child(n) { width: auto; }
-		.rj-foot-usp-head { max-width: 100%; }
-		.rj-foot-usp:nth-child(2)::before, .rj-foot-usp:nth-child(4)::before { left: -10px; }
+	@media (prefers-reduced-motion: reduce) {
+		.rj-foot :global(.rj-foot-spinner) { animation: none; }
 	}
 </style>

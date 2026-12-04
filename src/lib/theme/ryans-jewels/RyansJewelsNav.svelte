@@ -9,7 +9,6 @@
 	import { ryansJewelsNavContent as nav } from './nav-content.js'
 	import { catalogMegaMenu } from './catalog-navigation.js'
 	import RjAdminMegaMenu from './RjAdminMegaMenu.svelte'
-	import RjAnnouncementBar from './RjAnnouncementBar.svelte'
 	import RjProfileDropdown from './RjProfileDropdown.svelte'
 	import RjCartDrawer from './RjCartDrawer.svelte'
 	import RjRingBuilderIcon from './RjRingBuilderIcon.svelte'
@@ -242,7 +241,6 @@
 
 		</div>
 	</div>
-	<RjAnnouncementBar />
 </header>
 
 {#if cartState.isOpen}<RjCartDrawer />{/if}
@@ -250,7 +248,6 @@
 <style>
 	.rj-header {
 		--rj-header-accent: #2c3543;
-		--rj-header-promo: #fff;
 		position: sticky;
 		top: 0;
 		z-index: 50;

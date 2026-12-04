@@ -8,7 +8,7 @@
 <svelte:head>
  <link rel="preload" as="image" type="image/avif" href={`${model}.avif`} fetchpriority="high" />
 </svelte:head>
-<section class="rj-hero" aria-label="Discover diamond earrings and rings">
+<section class="rj-hero" data-testid="hero-section" aria-label="Discover diamond earrings and rings">
  <article class="rj-hero-panel rj-hero-panel--studs">
   <picture><source type="image/avif" srcset={`${model}.avif`} /><img src={`${model}.webp`} alt="Close-up of a white gold solitaire diamond stud worn on the ear" width="1100" height="1100" fetchpriority="high" /></picture>
   <div class="rj-hero-copy"><p class="rj-hero-eyebrow">Everyday diamonds</p><h1>A little brilliance.</h1><a href={earringsHref}>Shop diamond studs <span aria-hidden="true">&nearr;</span></a></div>
