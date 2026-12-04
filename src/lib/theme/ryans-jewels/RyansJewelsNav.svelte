@@ -73,7 +73,17 @@
 			</button>
 
 			<a class="rj-brand" href="/" aria-label="{nav.brandName} home">
-				<span class="rj-brand-name">{nav.brandName}</span>
+				<span class="rj-brand-mark">
+					<img class="rj-santa-cap" src="/ryans-jewels/header/santa-hat-pinterest-cutout-v3.webp" width="192" height="162" alt="" aria-hidden="true" />
+					<span class="rj-brand-name">{nav.brandName}</span>
+					<span class="rj-santa-scene" aria-hidden="true">
+						<span class="rj-santa-actor">
+							<span class="rj-santa-frames"><img class="rj-santa-sleigh" src="/ryans-jewels/header/santa-gallop-v2.webp" width="2496" height="104" alt="" /></span>
+							<span class="rj-santa-turning"><img class="rj-santa-turn-sprite" src="/ryans-jewels/header/santa-end-turn-v6.webp" width="1404" height="112" alt="" /></span>
+							<span class="rj-santa-landing"><img class="rj-santa-landing-sprite" src="/ryans-jewels/header/santa-land-stand-v6.webp" width="1248" height="96" alt="" /></span>
+						</span>
+					</span>
+				</span>
 			</a>
 
 			<div class="rj-tools">
@@ -289,6 +299,42 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
+	.rj-santa-scene { --santa-width: 78px; --santa-radius: 39px; position: absolute; top: 0; left: 0; width: 100%; height: 0; pointer-events: none; }
+	.rj-santa-actor { position: absolute; bottom: 0; left: calc(100% - var(--santa-radius)); width: var(--santa-width); height: 56px; transform: translate(-50%, 3px); animation: rj-santa-arrive 4.8s linear both; }
+	.rj-santa-actor::after { content: ''; position: absolute; bottom: -1px; left: 19%; width: 62%; height: 2px; border-radius: 50%; background: #695332; filter: blur(0.7px); opacity: 0.1; animation: rj-santa-contact 4.8s linear both; }
+	.rj-santa-frames { position: absolute; bottom: 0; display: block; width: 100%; height: 26px; overflow: hidden; opacity: 0; animation: rj-santa-stride 0.6s ease-in-out 4, rj-santa-run-visible 4.8s linear both; }
+	.rj-santa-sleigh { display: block; width: 800%; max-width: none; height: 100%; animation: rj-santa-gallop 0.6s steps(8) 4; }
+	.rj-santa-turning { position: absolute; inset: 0; overflow: hidden; opacity: 0; animation: rj-santa-turn-visible 4.8s linear both; }
+	.rj-santa-turn-sprite { display: block; width: 900%; max-width: none; height: 100%; animation: rj-santa-turn 1.2s steps(8) 2.4s both; }
+	.rj-santa-landing { position: absolute; bottom: 0; left: 4px; width: 70px; height: 43px; overflow: hidden; animation: rj-santa-land-visible 4.8s linear both; }
+	.rj-santa-landing-sprite { display: block; width: 800%; max-width: none; height: 100%; transform: translateX(-87.5%); animation: rj-santa-land 0.9s steps(7) 3.6s both; }
+	@keyframes rj-santa-gallop { to { transform: translateX(-100%); } }
+	@keyframes rj-santa-turn { from { transform: translateX(0); } to { transform: translateX(-88.888889%); } }
+	@keyframes rj-santa-land { from { transform: translateX(0); } to { transform: translateX(-87.5%); } }
+	@keyframes rj-santa-stride { 50% { transform: translateY(-0.6px); } }
+	@keyframes rj-santa-run-visible { 0%, 49% { opacity: 1; } 51%, 100% { opacity: 0; } }
+	@keyframes rj-santa-turn-visible { 0%, 49%, 76%, 100% { opacity: 0; } 51%, 74% { opacity: 1; } }
+	@keyframes rj-santa-land-visible { 0%, 74% { opacity: 0; } 76%, 100% { opacity: 1; } }
+	@keyframes rj-santa-contact { 0%, 75% { opacity: 0; transform: scaleX(0.6); } 86% { opacity: 0.14; transform: scaleX(1); } 100% { opacity: 0.1; transform: scaleX(0.9); } }
+	@keyframes rj-santa-arrive {
+		0% { opacity: 0; left: 0; transform: translate(-50%, calc(var(--santa-radius) * 2)); }
+		8% { opacity: 1; }
+		20% { left: 20%; transform: translate(-50%, calc(var(--santa-radius) * 2)); }
+		35% { left: 55%; transform: translate(-50%, calc(var(--santa-radius) * 2)); }
+		50% { left: 100%; transform: translate(-50%, calc(var(--santa-radius) * 2)); }
+		53.125% { left: calc(100% + var(--santa-radius) * 0.3827); transform: translate(-50%, calc(var(--santa-radius) * 1.9239)); }
+		56.25% { left: calc(100% + var(--santa-radius) * 0.7071); transform: translate(-50%, calc(var(--santa-radius) * 1.7071)); }
+		59.375% { left: calc(100% + var(--santa-radius) * 0.9239); transform: translate(-50%, calc(var(--santa-radius) * 1.3827)); }
+		62.5% { left: calc(100% + var(--santa-radius)); transform: translate(-50%, var(--santa-radius)); }
+		65.625% { left: calc(100% + var(--santa-radius) * 0.9239); transform: translate(-50%, calc(var(--santa-radius) * 0.6173)); }
+		68.75% { left: calc(100% + var(--santa-radius) * 0.7071); transform: translate(-50%, calc(var(--santa-radius) * 0.2929)); }
+		71.875% { left: calc(100% + var(--santa-radius) * 0.3827); transform: translate(-50%, calc(var(--santa-radius) * 0.0761)); }
+		75% { left: 100%; transform: translate(-50%, 0); }
+		80% { left: calc(100% - var(--santa-radius) * 0.45); transform: translate(-50%, 1px); }
+		86% { left: calc(100% - var(--santa-radius) * 0.82); transform: translate(-50%, 3.8px) scaleY(0.985); }
+		93% { left: calc(100% - var(--santa-radius) * 0.98); transform: translate(-50%, 2.8px) scaleY(1); }
+		100% { opacity: 1; left: calc(100% - var(--santa-radius)); transform: translate(-50%, 3px); }
+	}
 	.rj-header-inner {
 		position: relative;
 		z-index: 1;
@@ -296,19 +342,47 @@
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 16px;
-		min-height: 56px;
+		min-height: 96px;
 		padding: 0 40px;
 	}
 	.rj-row-primary {
 		display: contents;
 	}
 	.rj-brand {
+		position: relative;
 		grid-column: 1;
 		grid-row: 1;
 		display: flex;
 		align-items: center;
 		min-width: 0;
 		text-decoration: none;
+	}
+	.rj-brand-mark { position: relative; display: inline-flex; align-items: center; }
+	.rj-santa-cap {
+		position: absolute;
+		z-index: 1;
+		top: -27px;
+		left: -10px;
+		width: 46px;
+		height: 39px;
+		object-fit: contain;
+		transform: rotate(8deg);
+		transform-origin: 60% 86%;
+		filter: drop-shadow(0 1px 0.5px #49352126);
+		animation: rj-cap-arrive 3.6s ease-in-out both;
+		pointer-events: none;
+	}
+	.rj-brand:is(:hover, :focus-visible) .rj-santa-cap { animation: rj-cap-greet 1.8s ease-in-out both; }
+	@keyframes rj-cap-arrive {
+		0% { transform: translateY(-3px) rotate(11deg); }
+		25% { transform: translateY(0.6px) rotate(7deg); }
+		55% { transform: translateY(0) rotate(9deg); }
+		100% { transform: translateY(0) rotate(8deg); }
+	}
+	@keyframes rj-cap-greet {
+		0%, 100% { transform: rotate(8deg); }
+		30% { transform: rotate(5deg); }
+		65% { transform: rotate(11deg); }
 	}
 	.rj-brand-name {
 		color: #ac8735;
@@ -726,6 +800,17 @@
 		}
 		.rj-brand {
 			grid-area: brand;
+			padding-top: 14px;
+		}
+		.rj-santa-scene { --santa-width: 58px; --santa-radius: 29px; }
+		.rj-santa-actor { height: 42px; }
+		.rj-santa-frames { height: 20px; }
+		.rj-santa-landing { left: 3px; width: 52px; height: 32px; }
+		.rj-santa-cap {
+			top: -20px;
+			left: -8px;
+			width: 38px;
+			height: 32px;
 		}
 		.rj-search-toggle > summary {
 			justify-content: flex-start;
@@ -790,5 +875,17 @@
 		.rj-brand-name {
 			font-size: 16px;
 		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.rj-santa-cap,
+		.rj-santa-actor,
+		.rj-santa-actor::after,
+		.rj-santa-frames,
+		.rj-santa-sleigh,
+		.rj-santa-turning,
+		.rj-santa-turn-sprite,
+		.rj-santa-landing,
+		.rj-santa-landing-sprite,
+		.rj-brand:is(:hover, :focus-visible) .rj-santa-cap { animation: none; }
 	}
 </style>
