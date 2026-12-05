@@ -6,6 +6,7 @@
 	import RjHomeCategories from './RjHomeCategories.svelte'
 	import RjEnquiry from './RjEnquiry.svelte'
 	import RjHomeFaq from './RjHomeFaq.svelte'
+	import RjSocial from './RjSocial.svelte'
 	import RjHomeJournal from './RjHomeJournal.svelte'
 	import RjHomeShapes from './RjHomeShapes.svelte'
 	import RjHomeStore from './RjHomeStore.svelte'
@@ -91,6 +92,7 @@
 	</section>
 	<RjHomeJournal />
 	<RjHomeFaq />
+	<RjSocial />
 </div>
 
 <style>

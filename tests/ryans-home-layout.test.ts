@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/svelte'
-import { expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/svelte'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ryanContact } from '../src/lib/theme/ryans-jewels/contact-content.js'
 import { ryansBlogPosts } from '../src/lib/theme/ryans-jewels/blog-content.js'
 import Homepage from '../src/lib/theme/ryans-jewels/RyansJewelsHomepage.svelte'
@@ -7,6 +7,9 @@ import Homepage from '../src/lib/theme/ryans-jewels/RyansJewelsHomepage.svelte'
 vi.mock('$lib/core/services/index.js', () => ({ enquiryService: { create: vi.fn() } }))
 vi.mock('$lib/core/utils/index.js', () => ({ cn: (...values: any[]) => values.filter(Boolean).join(' '), formatPrice: (value: number) => `$${value}` }))
 vi.mock('$app/state', () => ({ page: { data: { store: { id: 'store', currency: {code: 'USD'} } } } }))
+
+beforeEach(() => { vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {}) })
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 it('shows all six requested product sections with working catalog links and category-specific products', () => {
 	const products=['Ring','Earrings','Pendant'].flatMap((type,category)=>Array.from({length:12},(_,index)=>({id:`${category}-${index}`,slug:`${type}-${index}`,title:`Diamond ${type} ${index}`,sku:`RJ-${['R','E','P'][category]}-${index}-14K`,price:150,thumbnail:'/product.webp'})))
@@ -34,4 +37,14 @@ it('shows all six requested product sections with working catalog links and cate
 	expect(within(journal).getByRole('link', { name: 'Explore all stories' })).toHaveAttribute('href', '/blog')
 	expect(screen.getByRole('link',{name:'Find their gift'})).toHaveAttribute('href','/products')
 	expect(screen.getByRole('link',{name:'Explore the offer edit'})).toHaveAttribute('href','/best-offers')
+})
+
+it('keeps the existing Instagram section last on the homepage, after FAQ, even while products load', () => {
+	const { container } = render(Homepage, { loading: true })
+	const social = screen.getByRole('region', { name: 'From our Instagram' })
+	expect(screen.getAllByRole('region', { name: 'From our Instagram' })).toHaveLength(1)
+	expect(container.querySelector('.rh-home')?.lastElementChild).toBe(social)
+	expect(social.previousElementSibling).toHaveClass('rj-home-faq')
+	expect(within(social).getAllByRole('article')).toHaveLength(10)
+	expect(within(social).getByRole('link', { name: /Follow on Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/ryan.jewelers/')
 })
