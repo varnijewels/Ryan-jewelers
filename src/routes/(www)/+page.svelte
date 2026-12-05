@@ -153,10 +153,6 @@
 	image={themeContent.seoImage || page?.logo || data?.store?.logo}
 />
 
-{#if activeTheme === 'ryans-jewels'}
-	<h1 class="sr-only">Ryan Jewelers — Lab Grown Diamonds and Fine Jewelry</h1>
-{/if}
-
 <svelte:component
 	this={ThemeHomepage}
 	{themeContent}
@@ -169,6 +165,7 @@
 	{aspectHeight}
 	{featuredCategories}
 	{featuredProducts}
+	{storefrontProducts}
 	{trendingProducts}
 	{filterButtons}
 	{homepageModule}

@@ -1,10 +1,8 @@
 <script lang="ts">
-	import { ChevronRight, CircleHelp, Heart, MapPin, Menu, MessageCircle, PackageCheck, Search, ShoppingBag, UserRound } from '@lucide/svelte'
+	import { ChevronRight, CircleHelp, Gift, Heart, MapPin, Menu, MessageCircle, PackageCheck, ShoppingBag, UserRound } from '@lucide/svelte'
 	import { page } from '$app/state'
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
-	import { AuthButton } from '$lib/core/components/index.js'
-	import { MsSearchRenderer } from '$lib/core/composables/index.js'
-	import { priceRoundUp } from '@misiki/kitcommerce-core/utils'
+	import { showAuthModal } from '$lib/core/components/index.js'
 	import { getCartState } from '$lib/core/stores/index.js'
 	import { ryansJewelsNavContent as nav } from './nav-content.js'
 	import { catalogMegaMenu } from './catalog-navigation.js'
@@ -12,6 +10,7 @@
 	import RjProfileDropdown from './RjProfileDropdown.svelte'
 	import RjCartDrawer from './RjCartDrawer.svelte'
 	import RjRingBuilderIcon from './RjRingBuilderIcon.svelte'
+	import RjSearch from './RjSearch.svelte'
 	import { menuChildren, menuHref, menuLabel, resolveAdminMenu } from './admin-menu.js'
 
 	let {
@@ -30,7 +29,17 @@
 		pathname?: string
 	} = $props()
 
-	let search = $state('')
+	let guestAuthRequested = false
+	let guestMenuContent = $state<HTMLDivElement | null>(null)
+	async function showGuestLogin(event: Event) {
+		if (!guestAuthRequested) return
+		guestAuthRequested = false
+		event.preventDefault()
+		// Let the menu finish closing and release its lock before login captures the page state.
+		await Promise.allSettled((guestMenuContent?.getAnimations() || []).map((animation) => animation.finished))
+		requestAnimationFrame(() => requestAnimationFrame(() => showAuthModal('login')))
+	}
+
 	let openMega = $state<string | null>(null)
 	const cartState = getCartState()
 
@@ -59,7 +68,7 @@
 			<a href={nav.utility.findStore.href}><MapPin size={14} strokeWidth={1.4} aria-hidden="true" /><span>{nav.utility.findStore.label}</span></a>
 			<a href={nav.utility.help.href}><CircleHelp size={14} strokeWidth={1.4} aria-hidden="true" /><span>{nav.utility.help.label}</span></a>
 		</div>
-		<a class="rj-utility-feature" href={nav.utility.dailyDeals.href}>{nav.utility.dailyDeals.label}</a>
+		<a class="rj-utility-feature" href="/products"><Gift size={14} strokeWidth={1.3} aria-hidden="true" />The Christmas gift edit</a>
 		<div class="rj-utility-links rj-utility-right">
 			<a href={nav.utility.trackOrder.href}><PackageCheck size={14} strokeWidth={1.4} aria-hidden="true" /><span>{nav.utility.trackOrder.label}</span></a>
 			<a href={nav.utility.helpContact.href}><MessageCircle size={14} strokeWidth={1.4} aria-hidden="true" /><span>{nav.utility.helpContact.label}</span></a>
@@ -92,63 +101,7 @@
 						<RjRingBuilderIcon /><span>Ring Builder</span>
 					</a>
 
-					<details class="rj-search-toggle">
-						<summary aria-label="Search products"><Search size={19} strokeWidth={1.25} aria-hidden="true" /><span>{nav.searchLabel}</span></summary>
-						<div class="rj-search-panel">
-							<MsSearchRenderer bind:search>
-								{#snippet content({ searchResults, showSearchResults, loading, searchPlugin, closeSearch, handleKeyDown, handleResultClick, toggleSearchResults })}
-									<form class="rj-search" action="/products" method="GET" onsubmit={() => toggleSearchResults(false)}>
-										<input
-											class="rj-search-input"
-											type="search"
-											name="search"
-											bind:value={search}
-											placeholder={searchPlugin?.placeholder || nav.searchPlaceholder}
-											aria-label={searchPlugin?.placeholder || nav.searchPlaceholder}
-											autocomplete="off"
-											enterkeyhint="search"
-											onfocus={() => toggleSearchResults(true)}
-											onkeydown={(event) => {
-												if (event.key !== 'Enter') handleKeyDown(event)
-											}}
-										/>
-										<button class="rj-search-submit" type="submit" aria-label="Search products"><Search size={21} strokeWidth={1.25} aria-hidden="true" /></button>
-
-										{#if showSearchResults && search}
-											<div class="rj-search-results">
-												{#if loading}
-													{#each Array(4) as _}
-														<div class="rj-search-skeleton"></div>
-													{/each}
-												{:else if searchResults.length > 0}
-													<ul>
-														{#each searchResults as result}
-															<li>
-																<button type="button" onclick={() => handleResultClick(result)}>
-																	<span class="rj-search-thumb">
-																		{#if result.thumbnail}<img src={result.thumbnail} alt="" />{/if}
-																	</span>
-																	<span class="rj-search-meta">
-																		<span class="rj-search-title">{result.name || result.title}</span>
-																		{#if result.price}
-																			<span class="rj-search-price">{priceRoundUp(result?.price, page?.data?.store?.currency?.code)}</span>
-																		{/if}
-																	</span>
-																</button>
-															</li>
-														{/each}
-													</ul>
-												{:else}
-													<p class="rj-search-empty">No products found for “{search}”.</p>
-												{/if}
-											</div>
-											<button type="button" class="rj-search-backdrop" tabindex="-1" aria-label="Close search" onclick={closeSearch}></button>
-										{/if}
-									</form>
-								{/snippet}
-							</MsSearchRenderer>
-						</div>
-					</details>
+					<RjSearch onOpen={() => (openMega = null)} />
 				</div>
 
 				<div class="rj-actions">
@@ -164,14 +117,14 @@
 								<span class="rj-account"><UserRound size={21} strokeWidth={1.25} aria-hidden="true" /></span>
 							</DropdownMenu.Trigger>
 
-							<DropdownMenu.Content align="end" sideOffset={8} class="rj-guest-menu">
-								<DropdownMenu.Item class="rj-guest-item">
-									<AuthButton class="rj-guest-signin" type="login">Sign in / Create Account</AuthButton>
+							<DropdownMenu.Content bind:ref={guestMenuContent} align="end" sideOffset={8} onCloseAutoFocus={showGuestLogin} class="rj-guest-menu">
+								<DropdownMenu.Item class="rj-guest-item" onSelect={() => { guestAuthRequested = true }}>
+									<span class="rj-guest-signin">Sign in / Create Account</span>
 								</DropdownMenu.Item>
 								<div class="rj-guest-rule"></div>
-								<DropdownMenu.Item class="rj-guest-item">
-									<AuthButton class="rj-guest-row" type="login"
-										><img class="rj-guest-icon" src="/ryans-jewels/icons/order-history.svg" alt="" /><span>Order History</span><ChevronRight /></AuthButton
+								<DropdownMenu.Item class="rj-guest-item" onSelect={() => { guestAuthRequested = true }}>
+									<span class="rj-guest-row"
+										><img class="rj-guest-icon" src="/ryans-jewels/icons/order-history.svg" alt="" /><span>Order History</span><ChevronRight /></span
 									>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item class="rj-guest-item">
@@ -180,14 +133,14 @@
 									>
 								</DropdownMenu.Item>
 								<div class="rj-guest-rule"></div>
-								<DropdownMenu.Item class="rj-guest-item">
-									<AuthButton class="rj-guest-row" type="login"
-										><img class="rj-guest-icon" src="/ryans-jewels/icons/rewards.svg" alt="" /><span>Rewards</span><ChevronRight /></AuthButton
+								<DropdownMenu.Item class="rj-guest-item" onSelect={() => { guestAuthRequested = true }}>
+									<span class="rj-guest-row"
+										><img class="rj-guest-icon" src="/ryans-jewels/icons/rewards.svg" alt="" /><span>Rewards</span><ChevronRight /></span
 									>
 								</DropdownMenu.Item>
-								<DropdownMenu.Item class="rj-guest-item">
-									<AuthButton class="rj-guest-row" type="login"
-										><img class="rj-guest-icon" src="/ryans-jewels/icons/my-profile.svg" alt="" /><span>My Profile</span><ChevronRight /></AuthButton
+								<DropdownMenu.Item class="rj-guest-item" onSelect={() => { guestAuthRequested = true }}>
+									<span class="rj-guest-row"
+										><img class="rj-guest-icon" src="/ryans-jewels/icons/my-profile.svg" alt="" /><span>My Profile</span><ChevronRight /></span
 									>
 								</DropdownMenu.Item>
 							</DropdownMenu.Content>
@@ -394,76 +347,6 @@
 	.rj-burger {
 		display: none;
 	}
-	.rj-search-toggle > summary {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		min-height: 40px;
-		list-style: none;
-		cursor: pointer;
-	}
-	.rj-search-toggle > summary::-webkit-details-marker {
-		display: none;
-	}
-	.rj-search-toggle > summary span {
-		display: none;
-	}
-	.rj-search-panel {
-		position: absolute;
-		top: 100%;
-		right: 40px;
-		z-index: 90;
-		width: min(620px, calc(100% - 80px));
-		padding: 16px;
-		border: 1px solid var(--rj-line, #e5e5e5);
-		background: #fff;
-		box-shadow: 0 12px 30px #40351d1f;
-	}
-	.rj-search {
-		position: relative;
-		width: 100%;
-		min-width: 140px;
-		max-width: 800px;
-		height: 42px;
-	}
-	.rj-search-input {
-		position: relative;
-		z-index: 80;
-		width: 100%;
-		height: 100%;
-		padding: 8px 58px 8px 18px;
-		border: 1px solid var(--rj-line-2, #d9d9d9);
-		border-radius: 6px;
-		background: #fff;
-		color: var(--rj-ink, #404040);
-		font:
-			400 13px/24px 'Sarala',
-			sans-serif;
-		appearance: none;
-	}
-	.rj-search-input::placeholder {
-		color: #737373;
-		opacity: 1;
-	}
-	.rj-search-input::-webkit-search-cancel-button {
-		display: none;
-	}
-	.rj-search-submit {
-		position: absolute;
-		z-index: 81;
-		top: 0;
-		right: 0;
-		display: grid;
-		place-items: center;
-		width: 46px;
-		height: 42px;
-		border: 0;
-		border-radius: 0 6px 6px 0;
-		background: transparent;
-		color: var(--rj-ink, #404040);
-		cursor: pointer;
-	}
 	.rj-tools {
 		grid-column: 3;
 		grid-row: 1;
@@ -599,88 +482,6 @@
 		outline: 2px solid var(--rj-heading, #202020);
 		outline-offset: 3px;
 	}
-	.rj-search-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 70;
-		background: transparent;
-		border: 0;
-		padding: 0;
-	}
-	.rj-search-results {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: calc(100% + 8px);
-		z-index: 80;
-		max-height: 70vh;
-		overflow-y: auto;
-		border: 1px solid #e8dec4;
-		border-radius: 12px;
-		background: #fff;
-		box-shadow: 0 12px 30px #40351d1f;
-	}
-	.rj-search-results ul {
-		margin: 0;
-		padding: 8px;
-		list-style: none;
-	}
-	.rj-search-results li button {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		width: 100%;
-		padding: 10px;
-		border: 0;
-		border-radius: 6px;
-		background: none;
-		text-align: left;
-		cursor: pointer;
-	}
-	.rj-search-results li button:hover {
-		background: var(--rj-cream, #faf6ea);
-	}
-	.rj-search-thumb {
-		display: grid;
-		place-items: center;
-		width: 48px;
-		height: 48px;
-		flex-shrink: 0;
-		background: #fafafa;
-		border-radius: 6px;
-		overflow: hidden;
-	}
-	.rj-search-thumb img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.rj-search-meta {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.rj-search-title {
-		color: var(--rj-ink, #404040);
-		font-size: 13px;
-	}
-	.rj-search-price {
-		color: #806321;
-		font-size: 12px;
-	}
-	.rj-search-empty {
-		padding: 20px 16px;
-		margin: 0;
-		color: var(--rj-ink-2, #606060);
-		font-size: 13px;
-		text-align: center;
-	}
-	.rj-search-skeleton {
-		height: 48px;
-		margin: 12px;
-		border-radius: 6px;
-		background: #f4f4f4;
-	}
 	.rj-menu-entry.is-open :global(.rj-admin-mega) {
 		visibility: visible;
 		opacity: 1;
@@ -812,15 +613,6 @@
 			width: 38px;
 			height: 32px;
 		}
-		.rj-search-toggle > summary {
-			justify-content: flex-start;
-			gap: 10px;
-			width: 100%;
-			font-size: 13px;
-		}
-		.rj-search-toggle > summary span {
-			display: inline;
-		}
 		.rj-shortcuts {
 			grid-area: shortcuts;
 			justify-content: space-between;
@@ -837,7 +629,7 @@
 			display: none;
 		}
 	}
-	@media (max-width: 639px) {
+	@media (max-width: 767px) {
 		.rj-brand-name {
 			font-size: 18px;
 		}
@@ -853,10 +645,15 @@
 			display: none;
 		}
 		.rj-header-inner {
-			grid-template-columns: 32px minmax(0, 1fr) auto;
-			column-gap: 6px;
+			grid-template-columns: 32px minmax(0, 1fr) 96px;
+			grid-template-rows: 40px 40px;
+			gap: 0 6px;
 			padding: 8px 24px;
 		}
+		.rj-brand { padding-top: 0; align-self: center; }
+		.rj-brand-mark { min-width: 0; }
+		.rj-actions { justify-self: end; }
+		.rj-shortcuts { min-width: 0; }
 		.rj-burger {
 			width: 32px;
 		}
@@ -864,10 +661,6 @@
 		.rj-wishlist,
 		.rj-cart {
 			width: 32px;
-		}
-		.rj-search-panel {
-			right: 24px;
-			width: calc(100% - 48px);
 		}
 
 	}

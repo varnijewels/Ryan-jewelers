@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css'
+	import '$lib/theme/ryans-jewels/christmas.css'
 	import { Toaster } from '@misiki/kitcommerce-core'
 	import { getThemeFontsUrl } from '$lib/theme/index.js'
 	import { setUserState } from '$lib/core/stores/index.js'
@@ -156,6 +157,7 @@
 <div
 	class="light min-h-screen theme-{data?.theme?.name || 'default'}"
 	data-theme={data?.theme?.name || 'default'}
+	data-season={data?.theme?.name === 'ryans-jewels' ? 'christmas' : undefined}
 	data-theme-source={data?.theme?.source || 'default'}
 >
 	<main class="min-h-screen bg-background">
@@ -173,4 +175,8 @@
 		{#key page.url.pathname}{@render children()}{/key}
 	</main>
 </div>
-<Toaster position="top-center" />
+<Toaster
+	position="top-center"
+	class={data?.theme?.name === 'ryans-jewels' ? 'rj-notifications' : undefined}
+	closeButton={data?.theme?.name === 'ryans-jewels'}
+/>

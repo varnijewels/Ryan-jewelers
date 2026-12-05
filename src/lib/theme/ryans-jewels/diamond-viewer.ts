@@ -68,6 +68,7 @@ export function createDiamondViewer(host: HTMLElement, shape: string, onUnavaila
  controls.minPolarAngle = .2
  controls.maxPolarAngle = Math.PI - .2
  const canvas = renderer.domElement
+ canvas.style.touchAction = 'pan-y'
  canvas.tabIndex = 0
  canvas.setAttribute('role', 'img')
  canvas.setAttribute('aria-label', `${shape} diamond 3D preview`)

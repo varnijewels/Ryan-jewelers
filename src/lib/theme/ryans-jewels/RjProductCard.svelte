@@ -4,10 +4,12 @@
 	import { fly } from 'svelte/transition'
 	import { cubicOut } from 'svelte/easing'
 	import { page } from '$app/state'
+	import { getCartState } from '$lib/core/stores/index.js'
+	import { toast } from 'svelte-sonner'
+	import { addSelectionToCart, checkoutBusy } from './cart-flow.js'
 	import * as Dialog from '$lib/components/ui/dialog'
 	import { formatPrice } from '$lib/core/utils/index.js'
-	import { metalSwatchFills } from './home-content.js'
-	import { adjacentProductImage, discountPercent, listingImage, metalVariantChoices, productImages } from './product-details.logic.js'
+	import { adjacentProductImage, discountPercent, listingImage, metalVariantChoices, productAttributeValue, productImages } from './product-details.logic.js'
 	import { productRating } from './product-filters.js'
 	import { canonicalProductPath, ryansSeoText, seoPlainText } from './seo.js'
 
@@ -29,6 +31,37 @@
 
 	let quickViewOpen = $state(false)
 	let quickViewFailed = $state(false)
+	const cartState = getCartState()
+	let cartAdding = $state(false), cartError = $state('')
+	const cartBusy = $derived(cartAdding || !!metalLoading || detailsLoading || !!(cartState && checkoutBusy(cartState)))
+
+	async function commitCart(target: any, variant: any) {
+		if (!cartState) throw new Error('Cart is unavailable. Please refresh and try again.')
+		if (!target?.id || !variant?.id) throw new Error('This piece is unavailable. Please try another selection.')
+		const already = Number(cartState.cart?.lineItems?.find((line: any) => line.productId === target.id && line.variantId === variant.id)?.qty || 0)
+		if ((target.manageInventory || variant.manageInventory) && !(Number(variant.stock ?? target.stock ?? 0) > already)) throw new Error('This selection is currently out of stock.')
+		const added = await addSelectionToCart(cartState, { productId: target.id, variantId: variant.id, qty: 1 }, false)
+		if (!added) throw new Error('Unable to add this piece. Please try again.')
+		quickViewOpen = false
+		toast.success('Added to your cart', { description: target.title || target.name || title, position: 'top-center', duration: 5000, icon: ShoppingBag })
+	}
+
+	async function addToCart() {
+		if (cartBusy) return
+		cartAdding = true; cartError = ''
+		try {
+			const details = await ensureDetails()
+			if (!details) throw new Error('Unable to load this piece. Please try again.')
+			const selected = selectedProduct
+			const target = selected.id === details.id ? details : loadedMetalProduct || await loadProduct(selected.slug)
+			if (!target?.id || !Array.isArray(target.variants)) throw new Error('Unable to load this selection. Please try again.')
+			const preferred = selectedChoice?.variant || metalVariantChoices(target).find((choice: any) => choice.value === activeMetal)?.variant
+			const cartVariant = target.variants.find((variant: any) => variant.id === preferred?.id) || target.variants[0]
+			if (!cartVariant?.id) throw new Error('This piece is currently unavailable.')
+			await commitCart(target, cartVariant)
+		} catch (cause: any) { cartError = cause?.message || 'Unable to add this piece. Please try again.' }
+		finally { cartAdding = false }
+	}
 
 	const currencyCode = $derived(page?.data?.store?.currency?.code || '')
 	let selectedMetal = $state('')
@@ -79,6 +112,8 @@
 
 	const detailedProduct = $derived(productDetails || product)
 	const swatches = $derived(metalVariantChoices(detailedProduct))
+	const currentMetal = $derived(productAttributeValue(detailedProduct?.attributes, /metal[\s_]*colou?r/i) || productAttributeValue(detailedProduct?.attributes, /metal[\s_]*type/i) || detailedProduct?.['attributes.Metal_Color']?.[0] || detailedProduct?.['attributes.Metal_Type']?.[0] || '')
+	const activeMetal = $derived(selectedMetal || currentMetal)
 	const selectedChoice = $derived(swatches.find((choice) => choice.value === selectedMetal))
 	const loadedMetalProduct = $derived(selectedChoice ? loadedMetalProducts[selectedChoice.key] : null)
 	const selectedProduct = $derived(loadedMetalProduct || selectedChoice?.product || detailedProduct)
@@ -188,7 +223,7 @@
 	}
 </script>
 
-<Dialog.Root bind:open={quickViewOpen}>
+<Dialog.Root bind:open={quickViewOpen} manageHistory={false}>
 <article
 	class="rj-card rj-card--{size}"
 	data-testid="product-card-{product?.id}"
@@ -226,6 +261,7 @@
 			<Dialog.Trigger type="button" aria-label="Quick view {title}" disabled={!!metalLoading} onclick={(event) => {
 				event.stopPropagation()
 				event.currentTarget.focus()
+				cartError = ''
 				quickViewFailed = false
 				void ensureDetails().then((details) => quickViewFailed = !details)
 			}}><span class="rj-card-action-label"><Eye size={14} strokeWidth={1.5} aria-hidden="true" /><span>Quick view</span></span></Dialog.Trigger>
@@ -245,18 +281,24 @@
 				{#if rating}<span class="rj-card-rating" aria-label="Rating {rating} out of 5"><img class="rj-card-star" src="/ryans-jewels/home/star.svg" alt="" aria-hidden="true" /><img class="rj-card-star" src="/ryans-jewels/home/star.svg" alt="" aria-hidden="true" /><span class="rj-card-rating-value">{rating}</span></span>{/if}
 			</div>
 		</div>
-		<div class="rj-card-price-row">
-			{#if hasPrice}
-				<p class="rj-card-price"><span data-testid="product-card-selling-price">{formatPrice(price, currencyCode)}</span>{#if hasCompare}<s class="rj-card-mrp" data-testid="product-card-mrp">{formatPrice(mrp, currencyCode)}</s>{/if}</p>
-			{/if}
-			{#if showSwatches && swatches.length}
-				<ul class="rj-card-swatches" aria-label="Metal colors">
-					{#each swatches as choice (choice.key)}
-						<li><button class="rj-card-swatch" class:selected={choice.value === selectedMetal} type="button" title={choice.value} aria-label="Select {choice.value}" aria-pressed={choice.value === selectedMetal} disabled={!!metalLoading} onclick={(event) => { event.stopPropagation(); void selectMetal(choice) }} style="background-image: {metalSwatchFills[choice.key]};">{#if metalLoading === choice.key}<LoaderCircle size={14} class="animate-spin" aria-hidden="true" />{/if}</button></li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
+		{#if hasPrice}
+			<div class="rj-card-price-row"><p class="rj-card-price"><span data-testid="product-card-selling-price">{formatPrice(price, currencyCode)}</span>{#if hasCompare}<s class="rj-card-mrp" data-testid="product-card-mrp">{formatPrice(mrp, currencyCode)}</s>{/if}</p></div>
+		{/if}
+		{#if showSwatches}
+			<div class="rj-card-options">
+				{#if swatches.length || activeMetal}<div class="rj-card-metal">
+					<ul class="rj-card-swatches" aria-label="Metal colors">
+						{#each swatches as choice (choice.key)}
+							<li><button class="rj-card-swatch" class:selected={choice.value === activeMetal} type="button" title={choice.value} aria-label="Select {choice.value}" aria-pressed={choice.value === activeMetal} disabled={cartBusy} onclick={(event) => { event.stopPropagation(); void selectMetal(choice) }} style="background-color: {choice.key === 'gold' ? '#dfc279' : choice.key === 'rose' ? '#dcaf99' : '#dedfdf'};">{#if metalLoading === choice.key}<LoaderCircle size={14} class="animate-spin" aria-hidden="true" />{/if}</button></li>
+						{/each}
+					</ul>
+					{#if activeMetal}<p class="rj-card-metal-label">{activeMetal.replace(/([a-z])([A-Z])/g, '$1 $2')}</p>{/if}
+				</div>{/if}
+				<button class="rj-card-cart" type="button" aria-label="Add {title} to cart" aria-busy={cartAdding} disabled={cartBusy} onclick={(event) => { event.stopPropagation(); void addToCart() }}>{#if cartAdding}<LoaderCircle size={20} class="animate-spin" aria-hidden="true" />{:else}<ShoppingBag size={20} strokeWidth={1.7} aria-hidden="true" />{/if}<span>{cartAdding ? 'Adding…' : 'Add to cart'}</span></button>
+			</div>
+
+		{/if}
+		{#if cartError}<p class="rj-cart-error" role="alert">{cartError}</p>{/if}
 	</div>
 </article>
 	<Dialog.Content class="rj-card-preview">
@@ -279,8 +321,8 @@
 </Dialog.Root>
 
 <style>
-	.rj-card { display: flex; flex-shrink: 0; flex-direction: column; align-items: stretch; gap: 12px; width: 272px; min-width: 0; background: #fff; }
-	.rj-card-media { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--rj-card-border, #f5edda); border-radius: 8px; background: #fff; }
+	.rj-card { display: flex; flex-shrink: 0; flex-direction: column; align-items: stretch; gap: 12px; width: 272px; min-width: 0; border-radius: 12px; background: #fff; }
+	.rj-card-media { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--rj-card-border, #f5edda); border-radius: 12px; background: #fff; }
 	.rj-card-media.has-ribbon { overflow: visible; }
 	.rj-card-media-link { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; }
 	.rj-card-media-link img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 20px; object-fit: contain; transition: transform 250ms var(--rj-ease, ease); }
@@ -299,22 +341,29 @@
 	.rj-card-gallery-control:hover { background: var(--rj-cream, #faf6ea); }
 	.rj-card-gallery-control:disabled { cursor: progress; }
 	.rj-card-media-status { position: absolute; right: 8px; bottom: 62px; left: 8px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; background: rgb(255 255 255 / 94%); color: var(--rj-ink, #404040); font-size: 11px; line-height: 1.4; text-align: center; }
-	.rj-card-info { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: stretch; gap: 6px; padding: 0 16px; }
-	.rj-card-price-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
-	.rj-card-swatches { display: flex; flex: 0 0 auto; align-items: center; gap: 1px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+	.rj-card-info { display: flex; width: 100%; min-width: 0; container-type: inline-size; flex-direction: column; align-items: stretch; gap: 10px; padding: 0 16px; }
+	.rj-card-price-row { min-width: 0; }
+	.rj-card-options { display: flex; width: 100%; min-width: 0; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid #eeebe4; }
+	.rj-card-metal { display: grid; min-width: 0; gap: 4px; }
+	.rj-card-options .rj-card-cart { display: inline-flex; flex: 0 0 auto; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 0 4px; border: 0; border-radius: 5px; background: transparent; color: #000; font-size: 13px; font-weight: 550; line-height: 1.4; text-decoration: none; white-space: nowrap; }
+	.rj-card-cart :global(svg) { flex-shrink: 0; width: 22px; height: 22px; }
+	.rj-card-options .rj-card-cart:hover { background: transparent; color: #000; }
+	.rj-card-cart:disabled { opacity: .55; cursor: progress; }
+	.rj-card-swatches { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
 	.rj-card-swatches li { display: flex; }
-	.rj-card-swatch { width: 24px; height: 24px; padding: 4px; border: 0; border-radius: 50%; background-color: transparent; background-clip: content-box; cursor: pointer; }
+	.rj-card-metal-label { margin: 0; color: #68685f; font-size: 12px; line-height: 1.5; }
+	.rj-card-swatch { width: 32px; height: 32px; padding: 7px; border: 0; border-radius: 50%; background-color: transparent; background-clip: content-box; cursor: pointer; }
 	.rj-card-swatch.selected { outline: 1px solid var(--rj-ink, #404040); outline-offset: -2px; }
 	.rj-card-swatch:disabled { cursor: progress; opacity: .55; }
 	.rj-card-text { width: 100%; min-width: 0; }
 	.rj-card-name { display: block; width: 100%; overflow: hidden; color: var(--rj-ink, #404040); font-size: 16px; font-weight: 400; line-height: 1.5; text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 	.rj-card-name:hover { color: #8b6b29; }
 	.rj-card-meta { display: none; }
-	.rj-card-price { display: flex; flex: 1 1 90px; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; margin: 0; color: var(--rj-ink, #404040); font-size: 16px; font-weight: 400; line-height: 1.4; text-align: left; }
+	.rj-card-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--rj-ink, #404040); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: left; }
 	.rj-card-mrp { color: var(--rj-ink-2, #606060); font-size: 12px; font-weight: 400; text-decoration: line-through; }
 	.rj-card-offer { position: absolute; top: 12px; left: 12px; padding: 3px 7px; border: 1px solid var(--rj-gold, #cca646); border-radius: 2px; background: #fff; color: #795a20; font-size: 11px; line-height: 1.3; }
 	.has-ribbon .rj-card-offer { top: 52px; }
-	.rj-card-actions { position: absolute; z-index: 3; right: 8px; bottom: 8px; left: 8px; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rj-card-border, #f5edda); border-radius: 3px; background: rgb(255 255 255 / 98%); opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity 200ms ease, transform 200ms var(--rj-ease, ease); }
+	.rj-card-actions { position: absolute; z-index: 3; right: 8px; bottom: 8px; left: 8px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--rj-card-border, #f5edda); border-radius: 4px; background: rgb(255 255 255 / 98%); opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity 200ms ease, transform 200ms var(--rj-ease, ease); }
 	.rj-card:hover .rj-card-actions, .rj-card:focus-within .rj-card-actions { opacity: 1; pointer-events: auto; transform: translateY(0); }
 	.rj-card-actions :global(button), .rj-card-actions a { display: flex; align-items: center; justify-content: center; text-decoration: none; min-width: 0; min-height: 44px; padding: 8px 4px; border: 0; background: transparent; color: var(--rj-ink, #404040); font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .035em; text-transform: uppercase; cursor: pointer; transition: background-color 240ms ease; }
 	.rj-card-actions a { position: relative; gap: 6px; color: #795a20; }
@@ -369,4 +418,9 @@
 		.rj-card-actions a:is(:hover, :focus-visible) .rj-card-action-label { transform: none; }
 		.rj-card-actions a:is(:hover, :focus-visible) .rj-card-action-label :global(svg) { transform: translateY(-1px); }
 	}
+	.rj-card-swatch:focus-visible, .rj-card-cart:focus-visible { outline: 2px solid #795f33; outline-offset: 2px; }
+	@container (max-width: 260px) { .rj-card-options { flex-direction: column; align-items: stretch; gap: 6px; } .rj-card-options .rj-card-cart { width: 100%; min-height: 40px; justify-content: flex-start; padding-inline: 0; } }
+	@container (max-width: 210px) { .rj-card-cart :global(svg) { width: 20px; height: 20px; } .rj-card-options { gap: 8px; } .rj-card-swatch { width: 28px; height: 28px; padding: 5px; } .rj-card-metal-label { font-size: 11px; } }
+	@container (max-width: 145px) { .rj-card-cart :global(svg) { width: 18px; height: 18px; } .rj-card-swatch { width: 24px; height: 24px; padding: 3px; } }
+	.rj-cart-error { margin: 0; color: #a32626; font-size: 12px; line-height: 1.5; }
 </style>

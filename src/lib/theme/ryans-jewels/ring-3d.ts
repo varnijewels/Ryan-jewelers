@@ -235,6 +235,11 @@ export function createRingViewer(host: HTMLElement, onUnavailable: () => void, o
 	const camera = new THREE.PerspectiveCamera(32, 1, .1, 50)
 	camera.position.set(1.5, 2.2, 3.4)
 	const controls = new OrbitControls(camera, canvas)
+	// Ordinary wheel input scrolls the page; pinch gestures still zoom the model.
+	const wheelZoom = (event: WheelEvent) => { controls.enableZoom = event.ctrlKey }
+	const touchZoom = (event: PointerEvent) => { controls.enableZoom = event.pointerType === 'touch' }
+	canvas.addEventListener('wheel', wheelZoom, { capture: true, passive: true })
+	canvas.addEventListener('pointerdown', touchZoom, { capture: true, passive: true })
 	controls.target.set(0, -.55, .3)
 	const initialDistance = camera.position.distanceTo(controls.target)
 	controls.enablePan = false
@@ -342,6 +347,8 @@ export function createRingViewer(host: HTMLElement, onUnavailable: () => void, o
 			cancelAnimationFrame(frame)
 			resize.disconnect()
 			controls.dispose()
+			canvas.removeEventListener('wheel', wheelZoom, true)
+			canvas.removeEventListener('pointerdown', touchZoom, true)
 			canvas.removeEventListener('keydown', keydown)
 			canvas.removeEventListener('webglcontextlost', contextLost)
 			if (model) disposeRingModel(model)

@@ -102,15 +102,17 @@ describe('Best sellers shows every category in a continuous carousel', () => {
 		expect(autoScroll.isPlaying()).toBe(true)
 	})
 
-	it('honors reduced motion and allows accessible scrollbar navigation', async () => {
+	it('honors reduced motion and keeps manual arrows without the removed scrollbar', async () => {
 		preference.matches = true
 		const { api, autoScroll } = await mountSellers()
 		expect(autoScroll.isPlaying()).toBe(false)
 		const next = vi.spyOn(api, 'scrollNext')
+		const previous = vi.spyOn(api, 'scrollPrev')
 		await fireEvent.click(screen.getByRole('button', { name: 'Next products' }))
+		await fireEvent.click(screen.getByRole('button', { name: 'Previous products' }))
 		expect(next).toHaveBeenCalledWith(true)
-		const seek = vi.spyOn(api, 'scrollTo')
-		await fireEvent.input(screen.getByRole('slider'), { target: { value: '50' } })
-		expect(seek).toHaveBeenCalledWith(4, true)
+		expect(previous).toHaveBeenCalledWith(true)
+		expect(autoScroll.isPlaying()).toBe(false)
+		expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 	})
 })

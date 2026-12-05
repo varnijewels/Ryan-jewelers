@@ -22,11 +22,12 @@ test('page navigation starts at the top', async ({ page }) => {
 test('mobile account icon opens login and registration', async ({ page }) => {
 	await page.setViewportSize({ width: 412, height: 915 })
 	await page.goto('/')
-	await page.waitForLoadState('networkidle')
 	const accountMenu = page.getByRole('button', { name: 'Open account menu' })
-	await accountMenu.click()
-	await expect(accountMenu).toHaveAttribute('aria-expanded', 'true')
-	await page.getByRole('button', { name: 'Open authentication modal' }).filter({ hasText: 'Sign in / Create Account' }).click()
+	await expect(async () => {
+		await accountMenu.click()
+		await expect(accountMenu).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+	}).toPass({ timeout: 15000 })
+	await page.getByRole('menuitem', { name: 'Sign in / Create Account' }).click()
 	await expect(page.locator('.rj-auth-popup')).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 	await page.getByRole('button', { name: 'Open authentication modal' }).filter({ hasText: 'Create an account' }).click()

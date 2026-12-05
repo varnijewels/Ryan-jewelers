@@ -33,7 +33,8 @@ describe('Ryan product card prices', () => {
 	})
 
 	it('preserves optional metal selection controls', () => {
-		render(RjProductCard, { product: { ...product, 'attributes.Metal_Color': ['Yellow Gold'] }, showSwatches: true })
-		expect(screen.getByRole('button', { name: 'Select Yellow Gold' })).toHaveAttribute('aria-pressed', 'false')
+		render(RjProductCard, { product: { ...product, 'attributes.Metal_Color': ['Yellow Gold', 'White Gold'] }, showSwatches: true })
+		expect(screen.getByRole('button', { name: 'Select Yellow Gold' })).toHaveAttribute('aria-pressed', 'true')
+		expect(screen.getByRole('button', { name: 'Select White Gold' })).toHaveAttribute('aria-pressed', 'false')
 	})
 })

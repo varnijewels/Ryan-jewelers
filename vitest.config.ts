@@ -27,8 +27,10 @@ export default defineConfig({
 		}
 	},
 	resolve: {
+		dedupe: ['svelte-sonner'],
 		conditions: ['browser'],
 		alias: {
+			'kitcommerce.config': resolve('./kitcommerce.config.ts'),
 			'$env/dynamic/private': resolve('./tests/mocks/private-env.ts'),
 			'$app/navigation': resolve('./tests/mocks/checkout-navigation.ts'),
 			'$app/state': resolve('./tests/mocks/checkout-page.ts'),

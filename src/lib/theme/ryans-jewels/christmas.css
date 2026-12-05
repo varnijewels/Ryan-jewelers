@@ -1,0 +1,162 @@
+/* One seasonal palette across the storefront and dialogs outside its wrapper. */
+[data-theme='ryans-jewels'][data-season='christmas'],
+body:has([data-theme='ryans-jewels'][data-season='christmas']) {
+	--rj-season-pine: #254638;
+	--rj-season-berry: #813c46;
+	--rj-season-gold: #b6924c;
+	--rj-season-paper: #fff;
+	--rj-season-surface: #f5f5f2;
+	--rj-season-line: #e6dcc9;
+}
+
+/* Keep the existing navigation geometry and brand colors. */
+.theme-ryans-jewels[data-theme='ryans-jewels'][data-season='christmas'] .rj-utility {
+	background: var(--rj-season-pine);
+	color: #fff7e6;
+	border-bottom-color: #d5bc83;
+}
+.theme-ryans-jewels[data-season='christmas'] .rj-utility-feature { gap: 8px; letter-spacing: .035em; }
+.theme-ryans-jewels[data-season='christmas'] .rj-utility-feature svg { color: #e9d3a1; flex-shrink: 0; }
+.theme-ryans-jewels[data-season='christmas'] .rj-header-inner { border-bottom: 1px solid var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .rj-menu-item:hover { color: var(--rj-season-berry); }
+
+.theme-ryans-jewels[data-theme='ryans-jewels'][data-season='christmas'] :is(.rh-home, .rj-listing-page, .rj-pdp, .rj-wishlist-page) {
+	--rh-card-surface: var(--rj-season-surface);
+	--rh-rule: var(--rj-season-line);
+}
+.theme-ryans-jewels[data-season='christmas'] .rj-home.rh-home { background: var(--rj-season-paper); }
+.theme-ryans-jewels[data-season='christmas'] .rh-assurances { border-bottom-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .rh-assurances svg { color: var(--rj-season-gold); }
+.theme-ryans-jewels[data-season='christmas'] :is(.rh-picks, .rh-product-section) { background: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rj-bestsellers { background: transparent; }
+.theme-ryans-jewels[data-season='christmas'] .rj-editorial-products .rj-card { background: transparent; }
+.theme-ryans-jewels[data-season='christmas'] .rj-editorial-products .rj-card .rj-card-media { box-shadow: inset 0 0 0 1px #e9e1d0; }
+.theme-ryans-jewels[data-season='christmas'] .rj-card-actions { border-color: var(--rj-season-line); }
+
+/* A small drawn ribbon ties the section headings together. */
+.theme-ryans-jewels[data-theme='ryans-jewels'][data-season='christmas'] :is(
+	.rh-eyebrow, .rj-head-eyebrow, .holiday-eyebrow, .rh-shapes .eyebrow,
+	.rj-journal-eyebrow, .faq-eyebrow, .rj-enq-eyebrow,
+	.rj-product-eyebrow, .checkout-header .eyebrow, .rj-wishlist-page > header .eyebrow,
+	.services-intro .eyebrow, .rj-about-eyebrow
+) { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] :is(
+	.rh-eyebrow, .rj-head-eyebrow, .rh-shapes .eyebrow, .rj-journal-eyebrow,
+	.faq-eyebrow, .rj-enq-eyebrow, .rj-product-eyebrow, .checkout-header .eyebrow,
+	.rj-wishlist-page > header .eyebrow, .rj-foot-season
+)::before {
+	content: '';
+	display: inline-block;
+	width: 24px;
+	height: 20px;
+	margin-right: 9px;
+	background: currentColor;
+	-webkit-mask: url('/ryans-jewels/holiday/ribbon.svg') center / contain no-repeat;
+	mask: url('/ryans-jewels/holiday/ribbon.svg') center / contain no-repeat;
+	vertical-align: -5px;
+}
+.theme-ryans-jewels[data-season='christmas'] .rj-head-title { white-space: normal; }
+.theme-ryans-jewels[data-season='christmas'] .rh-explore a { text-decoration-color: var(--rj-season-berry); }
+
+/* Editorial panels carry the seasonal details; product photographs stay clear. */
+.theme-ryans-jewels[data-season='christmas'] :is(.rh-bridal-copy, .rh-custom) {
+	background-image: url('/ryans-jewels/holiday/pine-sprig.svg');
+	background-repeat: no-repeat;
+	background-position: right 12px top 12px;
+	background-size: 112px auto;
+}
+.theme-ryans-jewels[data-season='christmas'] .rh-shapes .shape-card { background: #f5f5f2; border-color: #e6dcc9; }
+.theme-ryans-jewels[data-season='christmas'] .rh-shapes .shape-card:is(:hover, :focus-visible) { border-color: #ab8790; background: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rh-shapes .shape-number { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] .rh-store .store-address { background: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rh-store .store-card { border-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .rh-store .store-services { background: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rh-store .store-services > a > svg:first-child { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] .rh-store .store-monogram { border-color: #cbb48a; color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] .rh-review { border-block-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .rh-custom { background-color: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rh-custom .rj-enq { background: transparent; }
+.theme-ryans-jewels[data-season='christmas'] .rj-home-journal .rj-journal-image { border-radius: 12px; outline: 1px solid #e6dcc9; outline-offset: -1px; }
+.theme-ryans-jewels[data-season='christmas'] .rj-home-journal .rj-journal-category { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] .rj-home-faq .home-faq-inner { background: #fff; border-color: var(--rj-season-line); border-radius: 12px; }
+.theme-ryans-jewels[data-season='christmas'] .rj-home-faq .faq-monogram { color: var(--rj-season-berry); border-color: #c8ae8a; }
+.theme-ryans-jewels[data-season='christmas'] .rj-home-faq details[open] { background: #fff; }
+
+/* The same palette continues through browsing, accounts and checkout. */
+.theme-ryans-jewels[data-season='christmas'] .category-banner { box-shadow: inset 0 -3px 0 #ccb783; }
+.theme-ryans-jewels[data-season='christmas'] .listing-toolbar { background: #fff; border-block-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .filter-drawer { border-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .filter-drawer > header { border-bottom-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .filter-drawer details { border-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .rj-gallery-caption { color: var(--rj-season-pine); }
+.theme-ryans-jewels[data-season='christmas'] :is(.rj-info, .rj-related) { border-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] :is(.checkout-card, .rj-wishlist-page .empty, .rj-cart-review .checkout-empty) {
+	background-color: #fff;
+	border-color: var(--rj-season-line);
+}
+.theme-ryans-jewels[data-season='christmas'] .checkout-steps li[aria-current='step'] { border-color: var(--rj-season-gold); }
+.theme-ryans-jewels[data-season='christmas'] .bag-line { border-color: var(--rj-season-line); }
+.theme-ryans-jewels[data-season='christmas'] .cart-shell .masthead { border-bottom-color: #d5c49f; }
+.theme-ryans-jewels[data-season='christmas'] .cart-shell .eyebrow { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] .cart-shell .eyebrow::before {
+	content: '';
+	display: inline-block;
+	width: 21px;
+	height: 18px;
+	margin-right: 8px;
+	background: currentColor;
+	-webkit-mask: url('/ryans-jewels/holiday/ribbon.svg') center / contain no-repeat;
+	mask: url('/ryans-jewels/holiday/ribbon.svg') center / contain no-repeat;
+	vertical-align: -4px;
+}
+.theme-ryans-jewels[data-season='christmas'] .rj-auth-page { background: #fff; }
+.theme-ryans-jewels[data-season='christmas'] .rj-auth-card header > span { color: var(--rj-season-berry); }
+.theme-ryans-jewels[data-season='christmas'] :is(.rj-policy-rule, .rj-privacy-rule, .rj-account-shell) { border-color: var(--rj-season-line); }
+body:has([data-season='christmas']) .rj-card-preview { border-color: #d8c6a4; }
+body:has([data-season='christmas']) .rj-card-preview .rj-preview-eyebrow { color: var(--rj-season-berry); }
+body:has([data-season='christmas']) .rj-notifications [data-sonner-toast][data-type='success'] [data-icon] { background: #eff3ed; color: var(--rj-season-pine); }
+
+.theme-ryans-jewels[data-theme='ryans-jewels'][data-season='christmas'] .rj-foot {
+	background-color: #fff;
+	border-top: 2px solid #8a4950;
+}
+.theme-ryans-jewels[data-season='christmas'] .rj-foot-season { margin: 0 0 12px; color: var(--rj-season-berry); font-size: 11px; line-height: 20px; letter-spacing: .08em; }
+.theme-ryans-jewels[data-season='christmas'] .rj-foot-column h2 { color: var(--rj-season-pine); }
+.theme-ryans-jewels[data-season='christmas'] .rj-foot a:hover { color: var(--rj-season-berry); }
+
+@media (min-width: 1101px) {
+	.theme-ryans-jewels[data-season='christmas'] .rj-header-inner::before,
+	.theme-ryans-jewels[data-season='christmas'] .rj-header-inner::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: 2px;
+		width: 72px;
+		height: 80px;
+		background: url('/ryans-jewels/header/christmas-pine-gold-corner-v1.webp') center / contain no-repeat;
+		pointer-events: none;
+	}
+	.theme-ryans-jewels[data-season='christmas'] .rj-header-inner::before { left: 2px; right: auto; transform: scaleX(-1); }
+}
+@media (max-width: 1100px) {
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility { position: relative; }
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility::before,
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: 2px;
+		width: 29px;
+		height: 32px;
+		background: url('/ryans-jewels/header/christmas-pine-gold-corner-v1.webp') center / contain no-repeat;
+		pointer-events: none;
+	}
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility::before { left: 2px; right: auto; transform: scaleX(-1); }
+}
+@media (max-width: 767px) {
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility { grid-template-columns: 1fr; justify-items: center; padding-inline: 16px; }
+	.theme-ryans-jewels[data-season='christmas'] .rj-utility > .rj-utility-links { display: none; }
+	.theme-ryans-jewels[data-season='christmas'] :is(.rh-bridal-copy, .rh-custom) { background-image: none; }
+	.theme-ryans-jewels[data-season='christmas'] :is(.rh-eyebrow, .rj-head-eyebrow, .rj-journal-eyebrow, .faq-eyebrow)::before { width: 21px; height: 18px; margin-right: 7px; }
+	.theme-ryans-jewels[data-season='christmas'] .rj-foot-season { font-size: 10px; letter-spacing: .04em; }
+}

@@ -21,6 +21,7 @@
 		<div class="rj-foot-main">
 			<div class="rj-foot-intro">
 				<div class="rj-foot-brand-block">
+					<p class="rj-foot-season">With love, this Christmas.</p>
 					<a class="rj-foot-brand rj-foot-brand-name" href="/" aria-label={`${brandName} home`}>{brandName}</a>
 					<address class="rj-foot-contact">
 						<a href={ryanContact.directionsHref} target="_blank" rel="noopener noreferrer">

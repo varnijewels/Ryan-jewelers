@@ -39,6 +39,7 @@ describe('Ryan card hover actions', () => {
         render(RjProductCard, { product: item })
         await fireEvent.click(screen.getByRole('button', { name: 'Select White Gold' }))
         expect(screen.getByRole('link', { name: 'Buy Diamond Ring now' })).toHaveAttribute('href', '/products/diamond-ring?variant_id=white')
+        expect(screen.getByRole('button', { name: 'Add Diamond Ring to cart' })).toBeInTheDocument()
         await fireEvent.click(screen.getByRole('button', { name: 'Quick view Diamond Ring' }))
         const dialog = await screen.findByRole('dialog', { name: 'Diamond Ring' })
         expect(within(dialog).getByText('$95.00')).toBeInTheDocument()

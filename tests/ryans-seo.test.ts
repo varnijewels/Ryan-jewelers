@@ -53,7 +53,7 @@ describe('Ryan Jewelers SEO helpers', () => {
 		expect(url.pathname).toBe('/products')
 		expect(url.searchParams.get('categories')).toBe('engagement')
 		expect(url.searchParams.get('uiShape')).toBe('Oval')
-		expect(url.searchParams.get('tags')).toBe('JewelWeSell')
+		expect(url.searchParams.has('tags')).toBe(false)
 	})
 
 	it('keeps structured data plain and safe to embed', () => {

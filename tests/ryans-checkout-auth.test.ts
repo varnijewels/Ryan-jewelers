@@ -23,31 +23,67 @@ function event(path: string, sid?: string, response = new Response('{}', { statu
 	} as any
 }
 
-describe('Ryan checkout authentication', () => {
-	it('keeps the cart available to signed-out visitors', async () => {
-		await expect(load(event('/checkout/cart'))).resolves.toEqual({})
+function customer() {
+	return new Response(JSON.stringify({ id: 'user_1' }), {
+		status: 200,
+		headers: { 'content-type': 'application/json' }
 	})
+}
 
-	it('requires login before address and payment pages', async () => {
-		for (const path of ['/checkout/address', '/checkout/payment']) {
+describe('Ryan checkout authentication', () => {
+	it('requires login before serving the cart, address or payment pages', async () => {
+		for (const path of ['/checkout/cart', '/checkout/address', '/checkout/payment']) {
 			await expect(load(event(path))).rejects.toMatchObject({
 				status: 307,
-				location: `/checkout/cart?show_auth=true&login=true&redirect=${encodeURIComponent(path)}`
+				location: `/auth/login?redirect=${encodeURIComponent(path)}`
 			})
 		}
 	})
 
-	it('allows an authenticated customer to continue', async () => {
-		const response = new Response(JSON.stringify({ id: 'user_1' }), {
-			status: 200,
-			headers: { 'content-type': 'application/json' }
+	it('retains the cart return URL without redirecting back to the protected cart before login', async () => {
+		await expect(load(event('/checkout/cart?coupon=GIFT'))).rejects.toMatchObject({
+			status: 307,
+			location: '/auth/login?redirect=%2Fcheckout%2Fcart%3Fcoupon%3DGIFT'
 		})
-		await expect(load(event('/checkout/payment', 'valid-session', response))).resolves.toEqual({})
 	})
 
-	it('allows guest checkout when the store enables it', async () => {
+	it('allows an authenticated customer to open the cart and continue checkout', async () => {
+		for (const path of ['/checkout/cart', '/checkout/address', '/checkout/payment']) {
+			await expect(load(event(path, 'valid-session', customer()))).resolves.toEqual({})
+		}
+	})
+
+	it('requires cart login even if guest checkout is enabled', async () => {
+		await expect(load(event('/checkout/cart', undefined, undefined, true))).rejects.toMatchObject({
+			status: 307, location: '/auth/login?redirect=%2Fcheckout%2Fcart'
+		})
+	})
+
+	it('rejects expired sessions and empty user responses', async () => {
+		for (const response of [new Response('{}', { status: 401 }), new Response('{}', { status: 200 })]) {
+			await expect(load(event('/checkout/cart', 'stale-session', response))).rejects.toMatchObject({
+				status: 307, location: '/auth/login?redirect=%2Fcheckout%2Fcart'
+			})
+		}
+	})
+
+	it('does not accept the old local dev-session as a customer login', async () => {
+		const request = event('/checkout/cart', 'dev-session', customer())
+		await expect(load(request)).rejects.toMatchObject({ status: 307, location: '/auth/login?redirect=%2Fcheckout%2Fcart' })
+		expect(request.fetch).not.toHaveBeenCalled()
+	})
+
+	it('keeps enabled guest address and payment flows working', async () => {
 		for (const path of ['/checkout/address', '/checkout/payment']) {
 			await expect(load(event(path, undefined, undefined, true))).resolves.toEqual({})
+		}
+	})
+
+	it('leaves order result routes available', async () => {
+		for (const path of ['/checkout/success', '/checkout/failed', '/checkout/process']) {
+			const request = event(path)
+			await expect(load(request)).resolves.toEqual({})
+			expect(request.fetch).not.toHaveBeenCalled()
 		}
 	})
 })

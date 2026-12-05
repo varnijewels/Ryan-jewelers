@@ -74,8 +74,8 @@
 <Nav />
 
 {#if accountAllowed && isRyansJewels}
-	<div class="rj-account-shell">
-		<RyansJewelsAccountSidebar />
+	<div class="rj-account-shell" class:is-wishlist={page.url.pathname === '/my/wishlist'}>
+		{#if page.url.pathname !== '/my/wishlist'}<RyansJewelsAccountSidebar />{/if}
 		<main class="rj-account-content">{#key page.url.pathname}{@render children()}{/key}</main>
 	</div>
 {:else if accountAllowed}
@@ -167,6 +167,7 @@
 		margin: 44px auto 60px;
 	}
 
+	.rj-account-shell.is-wishlist { display: block; width: calc(100% - 160px); margin-top: 28px; }
 	.rj-account-content { min-width: 0; overflow: visible; padding: 0; }
 
 	/* Improve transition performance */
@@ -182,7 +183,8 @@
 		}
 	}
 
+	@media (min-width: 901px) and (max-width: 1199px) { .rj-account-shell.is-wishlist { width: calc(100% - 64px); } }
 	@media (max-width: 900px) {
-		.rj-account-shell { display: block; width: calc(100% - 32px); margin: 24px auto 40px; }
+		.rj-account-shell, .rj-account-shell.is-wishlist { display: block; width: calc(100% - 40px); margin: 24px auto 40px; }
 	}
 </style>

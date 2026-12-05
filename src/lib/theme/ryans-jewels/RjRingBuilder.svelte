@@ -465,7 +465,7 @@
 	.rb-preview-caption i { width: 1px; height: 12px; flex-shrink: 0; background: #d9d1bf; }
 	.rb-reference-note { flex-shrink: 0; padding: 0 24px 18px; color: #827b6d; font-size: 10px; line-height: 17px; }
 	.rb-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-left: 1px solid var(--rb-line); background: #fff; }
-	.rb-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 25px 23px 22px; scrollbar-width: thin; scrollbar-color: #d5c9ad transparent; }
+	.rb-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 25px 23px 22px; scrollbar-width: thin; scrollbar-color: #d5c9ad transparent; }
 	.rb-panel-body::-webkit-scrollbar { width: 4px; }
 	.rb-panel-body::-webkit-scrollbar-thumb { border-radius: 3px; background: #d5c9ad; }
 	.rb-panel-heading { margin-bottom: 24px; }

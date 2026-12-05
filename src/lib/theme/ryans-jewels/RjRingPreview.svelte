@@ -42,7 +42,7 @@
 		<img src={poster} alt={`${options.shape} ${options.metal.toLowerCase()} ring style reference`} style:transform={`scale(${zoom})`} />
 		<p class="ring-preview-message" role="status">{unavailable ? '3D is unavailable on this device. Showing a style reference.' : 'Loading your 3D ring…'}</p>
 	{/if}
-	{#if viewer}<span class="ring-preview-hint">Drag to rotate <span>·</span> Pinch or scroll to zoom</span>{/if}
+	{#if viewer}<span class="ring-preview-hint">Drag to rotate <span>·</span> Pinch or use + / − to zoom</span>{/if}
 </div>
 
 <style>

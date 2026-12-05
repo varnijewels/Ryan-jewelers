@@ -1,19 +1,4 @@
 <script lang="ts">
-	/**
-	 * Section 8 — "Our Product's / our best sellers products" carousel.
-	 *
-	 * Source frames
-	 *   desktop 1:6003 (61,2689 · 1525×526) — head 1:6004 w1318, track 1:6014 y131,
-	 *           rail 1:5883 (61,3270 · 1318×2.3)
-	 *   tablet  63:40324 (25,2380 · 694×442) — head h69, track y99, rail y440
-	 *   mobile  77:107262 (0,2197 · 412×386) — head h49 px16, track y71, rail y311
-	 *
-	 * The track deliberately bleeds past the container's right edge (the source
-	 * frame is 1525 wide inside a 1440 page); the rail stays inside the 1318 grid.
-	 *
-	 * Products are live API data — an empty list renders a loading or empty state
-	 * rather than placeholder products.
-	 */
 	import { onMount } from 'svelte'
 	import { Pause, Play } from '@lucide/svelte'
 	import emblaCarouselSvelte from 'embla-carousel-svelte'
@@ -47,14 +32,14 @@
 	let carouselApi = $state<EmblaCarouselType>()
 	const autoScroll = AutoScroll({ speed: 1, startDelay: 1500, playOnInit: false, stopOnMouseEnter: true, stopOnInteraction: true })
 	const carouselConfig = { options: { loop: true, align: 'start' as const }, plugins: [autoScroll] }
+	let section: HTMLElement
+	let visible = $state(true)
 	let paused = $state(false)
 	let hovered = $state(false)
 	let focused = $state(false)
 	let touching = $state(false)
 	let reducedMotion = $state(false)
 	let scrollable = $state(false)
-	let progress = $state(0)
-	let thumbWidth = $state(100)
 
 	onMount(() => {
 		const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -64,7 +49,9 @@
 		}
 		updatePreference()
 		preference.addEventListener('change', updatePreference)
-		return () => preference.removeEventListener('change', updatePreference)
+		const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => visible = entries.some((entry) => entry.isIntersecting), { rootMargin: '120px' }) : null
+		observer?.observe(section)
+		return () => { preference.removeEventListener('change', updatePreference); observer?.disconnect() }
 	})
 
 	$effect(() => {
@@ -72,30 +59,22 @@
 		if (!api) return
 		const refresh = () => {
 			scrollable = api.canScrollNext() || api.canScrollPrev()
-			const slides = api.slideNodes()
-			const span = slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : slides[0]?.offsetWidth || 1
-			thumbWidth = Math.min(100, Math.max(8, api.rootNode().clientWidth / (span * slides.length) * 100))
-			updateProgress()
 			syncPlayback()
 		}
-		api.on('scroll', updateProgress).on('reInit', refresh)
+		api.on('reInit', refresh)
 		document.addEventListener('visibilitychange', syncPlayback)
 		refresh()
 		return () => {
-			api.off('scroll', updateProgress).off('reInit', refresh)
+			api.off('reInit', refresh)
 			document.removeEventListener('visibilitychange', syncPlayback)
 		}
 	})
 
 	$effect(syncPlayback)
 
-	function updateProgress() {
-		progress = Math.min(1, Math.max(0, carouselApi?.scrollProgress() || 0)) * 100
-	}
-
 	function syncPlayback() {
 		if (!carouselApi) return
-		if (paused || hovered || focused || touching || document.hidden || !scrollable || !items.length) autoScroll.stop()
+		if (paused || hovered || focused || touching || document.hidden || !visible || !scrollable || !items.length) autoScroll.stop()
 		else autoScroll.play()
 	}
 
@@ -108,6 +87,7 @@
 </script>
 
 <section
+	bind:this={section}
 	class="rj-bestsellers"
 	class:has-ribbon={!!badgeLabel}
 	aria-labelledby={headingId}
@@ -142,21 +122,6 @@
 					{/each}
 				</div>
 			</div>
-			{#if scrollable}
-				<input
-					class="rj-bestsellers-rail"
-					type="range"
-					min="0"
-					max="100"
-					step="any"
-					value={progress}
-					aria-label="{title} scroll position"
-					style="--rj-thumb-width:{thumbWidth}%"
-					onfocus={() => focused = true}
-					onblur={() => focused = false}
-					oninput={(event) => carouselApi?.scrollTo(Math.round(Number(event.currentTarget.value) / 100 * (carouselApi.scrollSnapList().length - 1)), true)}
-				/>
-			{/if}
 		{:else if loading}
 			<div class="rj-bestsellers-skeletons" aria-busy="true">
 				{#each Array(5) as _, i (i)}
@@ -180,11 +145,10 @@
 		display: flex;
 		flex-direction: column;
 		margin: 0 auto;
-		/* the track bleeds right, so the right gutter lives on the head and rail */
+		/* The section owns the outer gutter. */
 		padding-left: 61px;
 		/* consumed by RjCarousel */
 		--rj-track-end: 61px;
-		--rj-rail-end: 61px;
 	}
 
 	/* 1:6004 sits 50 above the track (y0 h81, track y131). */
@@ -203,16 +167,13 @@
 	.rj-bestsellers-playback:hover { color: var(--rj-gold, #cca646); }
 	.rj-bestsellers-playback:disabled { opacity: .25; cursor: default; }
 	.rj-bestsellers-playback:focus-visible { outline: 2px solid var(--rj-gold, #cca646); outline-offset: 2px; }
-	.rj-bestsellers-viewport { width: 100%; overflow: hidden; }
+	/* Keep Embla track and slide offsets relative to the same origin. */
+	.rj-bestsellers-viewport { position: relative; width: 100%; overflow: hidden; }
 	/* Show the fold in the gutter while keeping recycled slides inside the section. */
 	.has-ribbon .rj-bestsellers-inner { overflow-x: clip; }
 	.has-ribbon .rj-bestsellers-viewport { position: relative; overflow: visible; clip-path: inset(0 0 0 -10px); }
-	.rj-bestsellers-track { display: flex; align-items: flex-start; gap: var(--rj-track-gap, 25px); width: 100%; padding-left: var(--rj-track-start, 0px); touch-action: pan-y pinch-zoom; will-change: transform; }
-	.rj-bestsellers-track > :global(:last-child) { margin-right: var(--rj-track-gap, 25px); }
-	.rj-bestsellers-rail { appearance: none; width: calc(100% - var(--rj-rail-start, 0px) - var(--rj-rail-end, 0px)); height: 16px; flex-shrink: 0; margin: 48px var(--rj-rail-end, 0px) 0 var(--rj-rail-start, 0px); background: linear-gradient(#f9f9f9, #f9f9f9) center / 100% 2px no-repeat; cursor: pointer; }
-	.rj-bestsellers-rail::-webkit-slider-thumb { appearance: none; width: var(--rj-thumb-width); height: 2px; border: 0; border-radius: 2px; background: #ccc; }
-	.rj-bestsellers-rail::-moz-range-thumb { width: var(--rj-thumb-width); height: 2px; border: 0; border-radius: 2px; background: #ccc; }
-	.rj-bestsellers-rail:focus-visible { outline: 2px solid var(--rj-gold, #cca646); outline-offset: 2px; }
+	.rj-bestsellers-track { display: flex; align-items: flex-start; gap: 0; width: 100%; padding-left: var(--rj-track-start, 0px); touch-action: pan-y pinch-zoom; will-change: transform; }
+	.rj-bestsellers-track > :global(.rj-tile) { margin-right: var(--rj-track-gap, 25px); }
 
 	.rj-bestsellers-skeletons {
 		display: flex;
@@ -263,7 +224,6 @@
 		.rj-bestsellers-inner {
 			padding-left: 40px;
 			--rj-track-end: 40px;
-			--rj-rail-end: 40px;
 		}
 
 		.rj-bestsellers-head {
@@ -282,7 +242,6 @@
 			padding-left: 25px;
 			--rj-track-start: 10px;
 			--rj-track-end: 25px;
-			--rj-rail-end: 25px;
 		}
 
 		.rj-bestsellers-head {
@@ -295,7 +254,6 @@
 		}
 
 		.rj-bestsellers-track { --rj-track-gap: 20px; }
-		.rj-bestsellers-rail { margin-top: 23px; }
 
 		.rj-bestsellers-skeleton {
 			width: 261px;
@@ -314,7 +272,6 @@
 		.rj-bestsellers-inner {
 			padding-left: 25px;
 			--rj-track-end: 25px;
-			--rj-rail-end: 25px;
 		}
 
 		.rj-bestsellers-head {
@@ -334,8 +291,6 @@
 			padding-left: 0;
 			--rj-track-start: 15px;
 			--rj-track-end: 15px;
-			--rj-rail-start: 15px;
-			--rj-rail-end: 15px;
 		}
 
 		.rj-bestsellers-head {
@@ -345,9 +300,6 @@
 		}
 
 		.rj-bestsellers-controls { gap: 8px; }
-		.rj-bestsellers-rail { margin-top: 9px; background-size: 100% 4px; }
-		.rj-bestsellers-rail::-webkit-slider-thumb { height: 4px; }
-		.rj-bestsellers-rail::-moz-range-thumb { height: 4px; }
 
 		.rj-bestsellers-skeletons {
 			gap: 20px;

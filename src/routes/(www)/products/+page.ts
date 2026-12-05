@@ -1,6 +1,5 @@
 import { wwwProductsLoad } from '$lib/core/load-functions/index.js'
 import { applyClientFilters, clientFilterKeys, clientSorts, realCatalogUrl, listingFilterOptions, selectedValues } from '$lib/theme/ryans-jewels/product-filters.js'
-import { subcategoryPreviews } from '$lib/theme/ryans-jewels/subcategory-previews.js'
 
 export const load = async (event: any) => {
  event.depends('app:products')
@@ -27,9 +26,7 @@ export const load = async (event: any) => {
   }
   availableFacets['tags.name'] = { ...availableFacets['tags.name'], ...Object.fromEntries(Object.entries(allVariantFacets['tags.name'] || {}).filter(([name]) => /^\d{2}k(?: gold)?$/i.test(name))) }
  }
- const storeId = result.products.data?.[0]?.storeId || event.data?.store?.id || (await event.parent())?.store?.id || ''
- const ryanSubcategories = await subcategoryPreviews(event.url, storeId, url => wwwProductsLoad({ ...event, url }))
- if (!hasClientFilters && !hasClientSort) return { ...result, ryanSubcategories, ryanFilterOptions: listingFilterOptions(result.products.data || [], availableFacets) }
+ if (!hasClientFilters && !hasClientSort) return { ...result, ryanFilterOptions: listingFilterOptions(result.products.data || [], availableFacets) }
 
  async function allPages(url: URL, first?: any) {
   const initial = first || await wwwProductsLoad({ ...event, url })
@@ -68,5 +65,5 @@ export const load = async (event: any) => {
  const sort = event.url.searchParams.get('sort')
  if (sort === 'price:asc' || sort === 'price:desc') products.sort((a,b) => (Number(a.price)-Number(b.price)) * (sort === 'price:asc' ? 1 : -1))
  if (sort === 'createdAt:desc') products.sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)))
- return { ...result, ryanSubcategories, ryanFilterOptions, products: { ...result.products, data: products, count: products.length, totalPages: products.length ? 1 : 0 } }
+ return { ...result, ryanFilterOptions, products: { ...result.products, data: products, count: products.length, totalPages: products.length ? 1 : 0 } }
 }

@@ -30,14 +30,14 @@ export function variantForSelections(variants, current, selections) {
 /** @param {any[]} products @param {any} current @param {string} attribute @param {string} value */
 export function groupedProductForAttribute(products, current, attribute, value) {
 	if (!current) return null
-	const fixedAttributes = Object.keys(current).filter((key) => !['id', 'slug', 'variantId', attribute].includes(key))
+	const fixedAttributes = Object.keys(current).filter((key) => !['id', 'slug', 'variantId', 'thumbnail', 'images', attribute].includes(key))
 	return (products || []).find((product) => product[attribute] === value && fixedAttributes.every((key) => product[key] === current[key])) || null
 }
 
 /** @param {any[]} products @param {any} current @param {string} attribute */
 export function groupedValuesForAttribute(products, current, attribute) {
 	if (!current || !attribute) return []
-	const fixedAttributes = Object.keys(current).filter((key) => !['id', 'slug', 'variantId', attribute].includes(key))
+	const fixedAttributes = Object.keys(current).filter((key) => !['id', 'slug', 'variantId', 'thumbnail', 'images', attribute].includes(key))
 	return [...new Set((products || [])
 		.filter((product) => fixedAttributes.every((key) => product[key] === current[key]))
 		.map((product) => product[attribute])
@@ -48,7 +48,7 @@ export function groupedValuesForAttribute(products, current, attribute) {
 export function groupedProductForSelections(products, current, selections) {
 	if (!current) return null
 	const wanted = { ...current, ...selections }
-	const attributes = Object.keys(wanted).filter((key) => !['id', 'slug', 'variantId'].includes(key))
+	const attributes = Object.keys(wanted).filter((key) => !['id', 'slug', 'variantId', 'thumbnail', 'images'].includes(key))
 	return (products || []).find((product) => attributes.every((key) => product[key] === wanted[key])) || null
 }
 
@@ -105,7 +105,7 @@ export function metalVariantChoices(product) {
 	if (!values.length && option?.id) variants.forEach((variant) => values.push(...(variant.options || []).filter((/** @type {any} */ item) => item.optionId === option.id).map((/** @type {any} */ item) => item.value)))
 
 	const currentGrouped = groupedProducts.find((item) => item.id === product.id || item.slug === product.slug)
-	const fixedAttributes = Object.keys(currentGrouped || {}).filter((key) => !['id', 'slug', 'variantId', aggregationKey].includes(key))
+	const fixedAttributes = Object.keys(currentGrouped || {}).filter((key) => !['id', 'slug', 'variantId', 'thumbnail', 'images', aggregationKey].includes(key))
 	const matchScore = (candidate) => fixedAttributes.reduce((score, key) => {
 		if (candidate[key] === currentGrouped[key]) return score + 100
 		const currentNumber = Number.parseFloat(String(currentGrouped[key]))
@@ -167,6 +167,17 @@ function productDimensions(product) {
 		id: `group-${key}`, title: key, grouped: true,
 		values: [...new Set([...(product?.ag?.[key] || []), ...(product?.pg || []).map((item) => item[key]), ...(product?.attributes || []).filter((item) => item.name === key).map((item) => item.value)].filter(Boolean))].map((value) => ({ value }))
 	}))].filter((option) => option.values.length)
+}
+
+/** @param {any} option */
+export function caratSizeChoices(option) {
+	if (!/carat[\s_]*(weight|size)?|diamond[\s_]*weight/i.test(option?.title || '')) return []
+	const choices = (option.values || []).map((/** @type {any} */ item) => {
+		const match = String(item.value).trim().match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?/)
+		return { value: item.value, carats: match ? Number(match[1]) / Number(match[2] || 1) : NaN }
+	})
+	return choices.length > 1 && choices.every((/** @type {any} */ item) => Number.isFinite(item.carats) && item.carats > 0)
+		? choices.sort((/** @type {any} */ a, /** @type {any} */ b) => a.carats - b.carats) : []
 }
 
 /** Only dimensions with a real choice belong in the variation controls. @param {any} product */

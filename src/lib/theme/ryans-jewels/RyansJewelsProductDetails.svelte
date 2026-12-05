@@ -1,8 +1,10 @@
 
 <script lang="ts">
 	import { goto, preloadData } from '$app/navigation'
+	import { Heart, ShoppingBag, Minus, Plus, Expand } from '@lucide/svelte'
 	import { page } from '$app/state'
 	import { onMount } from 'svelte'
+	import { Slider } from 'bits-ui'
 	import { toast } from 'svelte-sonner'
 	import { dateOnly, formatPrice, time, timestampToAgo } from '$lib/core/utils/index.js'
 	import { productService } from '$lib/core/services/index.js'
@@ -19,8 +21,10 @@
 	import PincodeCheck from '$lib/components/product-catalogue/pincode-check.svelte'
 	import StoreCheck from '../../../routes/(www)/products/[slug]/components/store-check.svelte'
 	import { addSelectionToCart } from './cart-flow.js'
+	import { setWishlistSaved } from './wishlist-flow.js'
 	let addingToCart = $state(false)
-	import { adjacentProductImage, variationControls, nonVariationAttributes, diamondImageForShape, discountPercent, groupedProductForAttribute, groupedProductForSelections, groupedValuesForAttribute, metalColorImage, metalColorTone, productAttributeValue, productDetailParagraphs, productImages, toggleStoredId, variantForOption, variantForSelections } from './product-details.logic.js'
+	let buyingNow = $state(false)
+	import { caratSizeChoices, adjacentProductImage, variationControls, nonVariationAttributes, diamondImageForShape, discountPercent, groupedProductForAttribute, groupedProductForSelections, groupedValuesForAttribute, metalColorImage, metalColorTone, productAttributeValue, productDetailParagraphs, productImages, toggleStoredId, variantForOption, variantForSelections } from './product-details.logic.js'
 
 	const COMPARE_STORAGE_KEY = 'ryans-jewels-compare-products'
 	const productState = useProductState()
@@ -90,7 +94,6 @@
 	const reviewCount = $derived(Number(product?.reviewCount ?? product?.ratingCount ?? ratings.length) || ratings.length)
 	const inStock = $derived(!product?.manageInventory || Number(selectedVariant?.stock ?? product?.stock ?? 0) > 0)
 	const attributes = $derived(Array.isArray(product?.attributes) ? product.attributes : [])
-	const detailSku = $derived(selectedVariant?.sku || product?.sku || product?.id || '')
 	const productDescription = $derived(ryansSeoText(product?.description))
 	const detailParagraphs = $derived(productDetailParagraphs(productDescription, product?.subtitle))
 	const metalType = $derived(productAttributeValue(attributes, /metal\s*type/i))
@@ -210,16 +213,23 @@
 		if (preview) new Image().src = preview
 	}
 
-	async function addToBag() {
+	async function addToBag(checkout = false) {
 		const cartState = productState.cartState
 		if (!cartState) return toast.error('Cart is not available')
 		if (!selectedVariant?.id || !product?.id) return toast.error('Please select a product variation')
-		if (addingToCart || changingVariation) return
+		if (addingToCart || changingVariation || !inStock || productState.cartState?.isUpdatingCart) return
 		addingToCart = true
+		buyingNow = checkout
 		try {
-			await addSelectionToCart(cartState, { productId: product.id, variantId: selectedVariant.id, qty: productState.qty })
+			const added = await addSelectionToCart(cartState, { productId: product.id, variantId: selectedVariant.id, qty: productState.qty })
+			if (!added) return toast.error('Unable to add this item. Please try again.')
+			if (checkout) {
+				cartState.isOpen = false
+				try { await goto('/checkout/address') }
+				catch { toast.error('Unable to start checkout. Please try again.') }
+			}
 		} catch { toast.error('Unable to add this item. Please try again.') }
-		finally { addingToCart = false }
+		finally { addingToCart = false; buyingNow = false }
 	}
 
 	async function toggleWishlist() {
@@ -234,7 +244,7 @@
 		wishlistLoading = true
 		try {
 			const wasWishlisted = wishlisted
-			await productState.wishlistState.toggleWishlistFromIds(product.id, selectedVariant?.id || variants[0]?.id)
+			await setWishlistSaved(productState.wishlistState, { productId: product.id, variantId: selectedVariant?.id || variants[0]?.id }, !wasWishlisted)
 			const isNowWishlisted = Boolean(productState.wishlistState?.isWishlisted?.[wishlistKey])
 			if (isNowWishlisted === wasWishlisted) toast.error('Wishlist update failed')
 			else toast.success(isNowWishlisted ? 'Added to wishlist' : 'Removed from wishlist')
@@ -313,16 +323,6 @@
 		}
 	}
 
-	async function copyDetail(value: string) {
-		if (!value) return
-		try {
-			await navigator.clipboard.writeText(value)
-			toast.success('Copied')
-		} catch {
-			toast.error('Unable to copy')
-		}
-	}
-
 	function reviewValue(review: any, ...keys: string[]) {
 		return keys.map((key) => review?.[key]).find((value) => value !== undefined && value !== null && value !== '')
 	}
@@ -352,7 +352,7 @@
 </script>
 
 {#if viewerIndex !== null}<RjImageViewer {images} initialIndex={viewerIndex} title={product.title} onclose={() => viewerIndex = null} />{/if}
-<div class="rj-pdp">
+<div class="rj-pdp rj-editorial-products">
 	<nav class="rj-breadcrumb" aria-label="Breadcrumb">
 		<a href="/">Home</a><span>/</span>
 		{#each (product?.categoryHierarchy || []).filter((item: any) => item.name !== product.title && item.slug !== product.slug) as item}
@@ -363,10 +363,7 @@
 
 	<section class="rj-product" aria-label={product.title}>
 		<div class="rj-gallery">
-			<div class="rj-gallery-toolbar">
-				<button type="button" class:is-active={wishlisted} disabled={wishlistLoading} onclick={toggleWishlist} aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={wishlisted}><img src="/ryans-jewels/product/heart.svg" alt="" /></button>
-				<button type="button" class:is-active={compared} onclick={toggleCompare} aria-label={compared ? 'Remove from compare' : 'Add to compare'} aria-pressed={compared}><img src="/ryans-jewels/product/compare.svg" alt="" /></button>
-			</div>
+
 			<div class="rj-gallery-grid" bind:this={galleryTrack} onscroll={() => { mobileImageIndex = Math.round(galleryTrack.scrollLeft / (galleryTrack.clientWidth + 12)) }}>
 				{#each images as image, index}
 					<button type="button" class="rj-gallery-image" aria-label="View full product image {index + 1}" onclick={() => { activeImage = image; viewerIndex = index }}>
@@ -374,62 +371,20 @@
 					</button>
 				{/each}
 			</div>
+			<div class="rj-gallery-caption"><span>{images.length > 1 ? 'A closer look, from every angle.' : 'The details make the difference.'}</span><button type="button" aria-label="Enlarge product image" onclick={() => viewerIndex = mobileImageIndex}><Expand size={15} strokeWidth={1.4} /> Zoom</button></div>
 			{#if images.length > 1}<div class="rj-gallery-pages" aria-label="Product images">
-				{#each images as _, index}<button type="button" class:active={mobileImageIndex === index} aria-label="Show image {index + 1}" aria-current={mobileImageIndex === index ? 'true' : undefined} onclick={() => galleryTrack.scrollTo({ left: index * (galleryTrack.clientWidth + 12), behavior: 'instant' })}><span></span></button>{/each}
+
+				{#each images as _, index}<button type="button" class:active={mobileImageIndex === index} aria-label="Show image {index + 1}" aria-current={mobileImageIndex === index ? 'true' : undefined} onclick={() => galleryTrack.scrollTo({ left: index * (galleryTrack.clientWidth + 12), behavior: 'instant' })}><img src={images[index]} alt="" loading="lazy" /><span></span></button>{/each}
+
 			</div>{/if}
 		</div>
 
+
 		<div class="rj-details">
 			<div class="rj-title-row">
+				<p class="rj-product-eyebrow">Ryan Jewelers {#if category}<span>/ {category}</span>{/if}</p>
 				<h1>{product.title}</h1>
 			</div>
-
-			{#if optionCards.length || stoneShapeValues.length || stoneTypeValues.length}
-				<div class="rj-variation-controls" aria-label="Product variations" aria-busy={changingVariation}>
-					{#each optionCards.filter((option) => option !== shapeControl && option !== stoneControl).sort((a, b) => Number(/ring\s*size|^size$/i.test(a.title.replaceAll('_', ' '))) - Number(/ring\s*size|^size$/i.test(b.title.replaceAll('_', ' ')))) as option}
-						<fieldset>
-							<legend>{option.title.replaceAll('_', ' ')}</legend>
-							<div class="rj-variation-values">
-								{#if /ring\s*size|^size$/i.test(option.title.replaceAll('_', ' '))}
-									{#each [...option.values].sort((a, b) => String(a.value).localeCompare(String(b.value), undefined, { numeric: true })) as value}
-										<button class="rj-ring-size" type="button" class:selected={selectedValue(option) === value.value} aria-pressed={selectedValue(option) === value.value} disabled={changingVariation || option.values.length < 2} onclick={() => selectOption(option, value.value)}>{value.value}</button>
-									{/each}
-								{:else}
-								{#each option.values as value}
-									<button type="button" class:selected={selectedValue(option) === value.value} class:metal-stamp={/metal[\s_]*stamp|purity|karat/i.test(option.title)} aria-pressed={selectedValue(option) === value.value} disabled={changingVariation || option.values.length < 2} onclick={() => selectOption(option, value.value)}>
-										{#if /(?:white|yellow|rose)\s*gold/i.test(String(value.value))}<span class="metal-swatch" data-metal={metalColorTone(value.value)} aria-hidden="true"></span>{/if}
-										{value.value}
-									</button>
-								{/each}
-								{/if}
-							</div>
-						</fieldset>
-					{/each}
-					{#if shapeControl?.values.length || stoneShapeValues.length}
-						<fieldset>
-							<legend>Select Diamond Shape</legend>
-							<div class="rj-variation-values rj-diamond-shapes">
-								{#each shapeControl ? shapeControl.values.map((item) => item.value) : stoneShapeValues as value}
-									<button type="button" class:selected={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} aria-pressed={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} disabled={changingVariation} onclick={() => shapeControl ? selectOption(shapeControl, value) : applyCustomization({ ...customizationInitial, cut: value })}>
-										{#if diamondImageForShape(value)}<img src={diamondImageForShape(value)} alt="" />{/if}<span>{value}</span>
-									</button>
-								{/each}
-							</div>
-						</fieldset>
-					{/if}
-					{#if stoneControl?.values.length || stoneTypeValues.length}
-						<fieldset>
-							<legend>Select Stone Type</legend>
-							<div class="rj-variation-values rj-stone-types">
-								{#each stoneControl ? stoneControl.values.map((item) => item.value) : stoneTypeValues as value}
-									<button type="button" class:selected={(stoneControl ? selectedValue(stoneControl) : stoneType) === value} aria-pressed={(stoneControl ? selectedValue(stoneControl) : stoneType) === value} disabled={changingVariation} onclick={() => stoneControl ? selectOption(stoneControl, value) : applyCustomization({ ...customizationInitial, stone: value })}>{value}</button>
-								{/each}
-							</div>
-						</fieldset>
-					{/if}
-				</div>
-			{/if}
-
 
 			<div class="rj-price-row">
 				<strong>{formatPrice(price, currency)}</strong>
@@ -448,38 +403,94 @@
 				{/if}
 			</div>{/if}
 
+			{#if optionCards.length || stoneShapeValues.length || stoneTypeValues.length}
+				<div class="rj-variation-controls" aria-label="Product variations" aria-busy={changingVariation}>
+					{#if shapeControl?.values.length || stoneShapeValues.length || optionCards.some(option => caratSizeChoices(option).length)}<h2 class="rj-mobile-preview-title">{optionCards.some(option => caratSizeChoices(option).length) ? 'View diamond shape & carat size' : 'View diamond shape'}</h2>{/if}
+					{#each optionCards.filter((option) => option !== shapeControl && option !== stoneControl).sort((a, b) => Number(/ring\s*size|^size$/i.test(a.title.replaceAll('_', ' '))) - Number(/ring\s*size|^size$/i.test(b.title.replaceAll('_', ' ')))) as option}
+						{@const caratChoices = caratSizeChoices(option)}
+						<fieldset class:is-carat={caratChoices.length > 0} class:is-metal={/metal[\s_]*(color|type)/i.test(option.title)}>
+							<legend>{caratChoices.length ? 'Carat size' : option.title.replaceAll('_', ' ')}<span>{selectedValue(option)}</span></legend>
+							<div class="rj-variation-values">
+								{#if caratChoices.length}
+									<div class="rj-carat-scale"><span>{caratChoices[0].value}</span>
+										<Slider.Root type="single" class="rj-carat-slider" min={0} max={caratChoices.length - 1} step={1} value={Math.max(0, caratChoices.findIndex((choice) => choice.value === selectedValue(option)))} disabled={changingVariation || addingToCart} onValueCommit={index => selectOption(option, caratChoices[index].value)}>
+											<span class="rj-carat-track" style:--carat-steps={caratChoices.length - 1}></span><Slider.Thumb index={0} class="rj-carat-thumb" aria-label="Carat size" aria-valuetext={selectedValue(option)}><span>{caratChoices.find(choice => choice.value === selectedValue(option))?.carats || caratChoices[0].carats}</span></Slider.Thumb>
+										</Slider.Root>
+										<span>{caratChoices[caratChoices.length - 1].value}</span>
+									</div>
+								{:else if /ring\s*size|^size$/i.test(option.title.replaceAll('_', ' '))}
+									<select aria-label="Select {option.title.replaceAll('_', ' ')}" value={selectedValue(option)} disabled={changingVariation || option.values.length < 2} onchange={event => selectOption(option, event.currentTarget.value)}>
+										{#each [...option.values].sort((a, b) => String(a.value).localeCompare(String(b.value), undefined, { numeric: true })) as value}<option value={value.value}>{value.value}</option>{/each}
+									</select>
+								{:else}
+								{#each option.values as value}
+									<button type="button" class:selected={selectedValue(option) === value.value} class:metal-stamp={/metal[\s_]*stamp|purity|karat/i.test(option.title)} aria-pressed={selectedValue(option) === value.value} disabled={changingVariation || option.values.length < 2} onclick={() => selectOption(option, value.value)}>
+										{#if /(?:white|yellow|rose)\s*gold/i.test(String(value.value))}<span class="metal-swatch" data-metal={metalColorTone(value.value)} aria-hidden="true"></span>{/if}
+										{value.value}
+									</button>
+								{/each}
+								{/if}
+							</div>
+						</fieldset>
+					{/each}
+					{#if shapeControl?.values.length || stoneShapeValues.length}
+						<fieldset>
+							<legend>Diamond shape<span>{shapeControl ? selectedValue(shapeControl) : stoneShape}</span></legend>
+							<div class="rj-variation-values rj-diamond-shapes">
+								{#each shapeControl ? shapeControl.values.map((item) => item.value) : stoneShapeValues as value}
+									<button type="button" aria-label={value} class:selected={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} aria-pressed={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} disabled={changingVariation} onclick={() => shapeControl ? selectOption(shapeControl, value) : applyCustomization({ ...customizationInitial, cut: value })}>
+										{#if diamondImageForShape(value)}<img src={diamondImageForShape(value)} alt="" />{/if}<span>{value}</span>
+									</button>
+								{/each}
+							</div>
+						</fieldset>
+					{/if}
+					{#if stoneControl?.values.length || stoneTypeValues.length}
+						<fieldset>
+							<legend>Stone type<span>{stoneControl ? selectedValue(stoneControl) : stoneType}</span></legend>
+							<div class="rj-variation-values rj-stone-types">
+								{#each stoneControl ? stoneControl.values.map((item) => item.value) : stoneTypeValues as value}
+									<button type="button" class:selected={(stoneControl ? selectedValue(stoneControl) : stoneType) === value} aria-pressed={(stoneControl ? selectedValue(stoneControl) : stoneType) === value} disabled={changingVariation} onclick={() => stoneControl ? selectOption(stoneControl, value) : applyCustomization({ ...customizationInitial, stone: value })}>{value}</button>
+								{/each}
+							</div>
+						</fieldset>
+					{/if}
+				</div>
+			{/if}
+
+
+
 			<div class="rj-purchase">
-				<div class="rj-purchase-actions">
-					<div class="rj-buy-row">
-						<div class="rj-qty" aria-label="Quantity">
-							<button type="button" onclick={productState.incrementQuantity} aria-label="Increase quantity"><img src="/ryans-jewels/product/add.svg" alt="" /></button>
-							<span>{productState.qty}</span>
-							<button type="button" onclick={productState.decrementQuantity} aria-label="Decrease quantity"><img src="/ryans-jewels/product/minus.svg" alt="" /></button>
-						</div>
-						<button class="rj-add" type="button" disabled={!inStock || addingToCart || changingVariation || productState.cartState?.isUpdatingCart} aria-busy={addingToCart} onclick={addToBag}>{addingToCart ? 'Adding…' : inStock ? 'Add to Cart' : 'Out of Stock'}</button>
-						<button class="rj-share" type="button" onclick={shareProduct}><img src="/ryans-jewels/product/share.svg" alt="" />Share</button>
-					</div>
+				<div class="rj-quantity-row"><span>Quantity</span><div class="rj-qty" role="group" aria-label="Quantity">
+					<button type="button" disabled={productState.qty <= 1 || addingToCart} onclick={productState.decrementQuantity} aria-label="Decrease quantity"><Minus size={16} strokeWidth={1.5} /></button>
+					<output aria-label="Selected quantity" aria-live="polite">{productState.qty}</output>
+					<button type="button" disabled={addingToCart} onclick={productState.incrementQuantity} aria-label="Increase quantity"><Plus size={16} strokeWidth={1.5} /></button>
+				</div></div>
+				<button class="rj-buy-now" type="button" disabled={!inStock || addingToCart || changingVariation || productState.cartState?.isUpdatingCart} aria-busy={buyingNow} onclick={() => addToBag(true)}>{buyingNow ? 'Taking you to checkout…' : inStock ? 'Buy Now' : 'Out of Stock'}</button>
+				<div class="rj-secondary-actions">
+					<button class="rj-add" type="button" disabled={!inStock || addingToCart || changingVariation || productState.cartState?.isUpdatingCart} aria-busy={addingToCart && !buyingNow} onclick={() => addToBag()}><ShoppingBag size={19} strokeWidth={1.4} />{addingToCart && !buyingNow ? 'Adding…' : 'Add to Cart'}</button>
+					<button class="rj-purchase-wishlist" type="button" class:is-active={wishlisted} disabled={wishlistLoading} onclick={toggleWishlist} aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={wishlisted}><Heart size={21} strokeWidth={1.4} fill={wishlisted ? 'currentColor' : 'none'} /></button>
 				</div>
 			</div>
 
 			<div class="rj-restored-services">
-				<section aria-labelledby="rj-delivery-title">
-					<h2 id="rj-delivery-title">Delivery Options</h2>
+				<details>
+					<summary>Delivery Options</summary>
 					{#if productState.wareHousePluginEnabled && productState.isIndianPincodesPluginEnabled}
 						<PincodeCheck />
 					{:else}<p>Contact us to confirm delivery to your location.</p><a href="/contact-us">Check delivery options</a>{/if}
-				</section>
-				<section aria-labelledby="rj-store-title">
-					<h2 id="rj-store-title">Store Availability</h2>
+				</details>
+				<details>
+					<summary>Store Availability</summary>
 					{#if productState.wareHousePluginEnabled && productState.warehouses?.length > 0}<StoreCheck />
 					{:else}<p>Contact our team to confirm store stock and pickup options.</p><a href="/contact-us">Enquire about availability</a>{/if}
-				</section>
-				<section aria-labelledby="rj-return-title">
-					<h2 id="rj-return-title">Returns &amp; Exchanges</h2>
+				</details>
+				<details>
+					<summary>Returns &amp; Exchanges</summary>
 					{#if productState.returnPlugin?.active && productState.returnPlugin?.html}
 						<div>{@html productState.returnPlugin.html}</div>
 					{:else}<p>Please confirm this product's return and exchange eligibility with our team.</p><a href="/contact-us">Ask about returns</a>{/if}
-				</section>
+				</details>
 			</div>
 
 			<div class="rj-service-row">
@@ -488,6 +499,7 @@
 				<div><img src="/ryans-jewels/product/payment-security.svg" alt="" /><span><b>Payment Security</b><small>Secure and encrypted checkout</small></span></div>
 			</div>
 
+			<div class="rj-product-help"><a href="/contact-us">Have a question? Talk to us</a><button type="button" onclick={shareProduct}>Share</button><button type="button" class:is-active={compared} onclick={toggleCompare} aria-pressed={compared}>{compared ? 'Remove from compare' : 'Compare'}</button></div>
 			<div class="rj-payments">
 				<div class="rj-payment-logos">{#each ['mastercard.png', 'paypal.png', 'visa.png', 'amex.png', 'apple-pay.png', 'discover.png'] as card}<span class="rj-payment-logo"><img src="/ryans-jewels/product/{card}" alt="" /></span>{/each}</div>
 				<p>Learn more about our <a href="/terms-and-conditions">TERMS &amp; POLICIES</a></p>
@@ -501,7 +513,6 @@
 				<button class:active={activeTab === 'details'} type="button" role="tab" aria-selected={activeTab === 'details'} onclick={() => activeTab = 'details'}>Product Details</button>
 				<button class:active={activeTab === 'reviews'} type="button" role="tab" aria-selected={activeTab === 'reviews'} onclick={() => activeTab = 'reviews'}>Reviews</button>
 			</div>
-			<div class="rj-style-copy"><span>Style No. <b>{detailSku}</b></span></div>
 		</div>
 		{#if activeTab === 'details'}
 			<div class="rj-detail-body" role="tabpanel">
@@ -509,7 +520,6 @@
 					<div class="rj-detail-fact"><h3><img src="/ryans-jewels/product/detail-gold.svg" alt="" />Gold Info</h3><p>{goldInfo}</p></div>
 					<div class="rj-detail-fact"><h3><img src="/ryans-jewels/product/detail-diamond.svg" alt="" />Diamond Info</h3><p>{diamondInfo}</p>{#if diamondMeta}<p>{diamondMeta}</p>{/if}</div>
 					<div class="rj-detail-fact"><h3><img src="/ryans-jewels/product/detail-dimension.svg" alt="" />Dimensions</h3><p>{dimensionInfo}</p></div>
-					<div class="rj-detail-fact"><h3>Style No.</h3><p>{detailSku}</p><button class="rj-feature-button" type="button" onclick={() => copyDetail(String(detailSku))}>Copy Style No.</button></div>
 				</div>
 				{#if otherAttributes.length}
 					<div class="rj-other-attributes">
@@ -518,8 +528,8 @@
 					</div>
 				{/if}
 				<div class="rj-detail-description">
-					<p><b>Description</b> : <span>{product.title}</span></p>
-					<div class="rj-description-copy">{@html productDescription}</div>
+					<h2>About this piece</h2>
+					<div class="rj-description-copy">{#if productDescription}{@html productDescription}{:else}<p>{product.subtitle || product.title}</p>{/if}</div>
 				</div>
 			</div>
 		{:else}
@@ -661,19 +671,23 @@
 <LoginModal bind:show={productState.showLoginModal} />
 
 <style>
-	.rj-feature-button { align-self: start; padding: 9px 14px; border: 1px solid #c8a446; border-radius: 3px; background: #fcf8ed; color: #404040; cursor: pointer; }
-	.rj-feature-button:focus-visible { outline: 2px solid #9c771c; outline-offset: 3px; }
-	.rj-restored-services { display: grid; gap: 18px; margin-top: 24px; }
-	.rj-restored-services section { padding-top: 16px; border-top: 1px solid #eee; }
+	.rj-restored-services { display: grid; gap: 0; margin-top: 0; border-top: 1px solid #e4e5de; }
+	.rj-restored-services details { border-bottom: 1px solid #e4e5de; padding-bottom: 14px; }
+	.rj-restored-services details:not([open]) { padding-bottom: 0; }
+	.rj-restored-services summary { display: flex; min-height: 52px; justify-content: space-between; align-items: center; color: #414a3d; font-size: 13px; cursor: pointer; list-style: none; }
+	.rj-restored-services summary::after { content: '+'; font-size: 18px; font-weight: 300; }
+	.rj-restored-services details[open] summary::after { content: '−'; }
+	.rj-restored-services summary::-webkit-details-marker { display: none; }
 	.rj-restored-services h2 { margin: 0 0 8px; font-size: 16px; }
 	.rj-restored-services p { margin: 0 0 8px; color: #666; font-size: 13px; }
 	.rj-restored-services a { color: #80602b; text-decoration: underline; font-size: 13px; }
 
-	.rj-variation-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin: 0; }
-	.rj-variation-controls fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
-	.rj-variation-controls legend { font-size: 13px; color: #666; margin-bottom: 8px; }
-	.rj-variation-values { display: flex; flex-wrap: wrap; gap: 6px; }
-	.rj-variation-values button { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; border: 1px solid #ddd; background: white; color: #333; padding: 8px 11px; font-size: 13px; border-radius: 2px; cursor: pointer; }
+	.rj-variation-controls { display: flex; flex-direction: column; gap: 0; margin: 0; border-top: 1px solid #e4e5de; }
+	.rj-variation-controls fieldset { min-width: 0; padding: 18px 0; border: 0; border-bottom: 1px solid #e4e5de; margin: 0; }
+	.rj-variation-controls legend span { margin-left: 8px; color: #828778; font-size: 12px; font-weight: 400; }
+	.rj-variation-controls legend { float: left; width: 100%; margin-bottom: 12px; color: #292f29; font-size: 13px; font-weight: 500; }
+	.rj-variation-values { clear: both; display: flex; flex-wrap: wrap; gap: 8px; }
+	.rj-variation-values button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid #dedfd8; background: #fff; color: #51584c; padding: 8px 12px; font: inherit; font-size: 12px; border-radius: 5px; cursor: pointer; }
 	.rj-variation-values button.metal-stamp { border-radius: 999px; min-width: 62px; justify-content: center; padding-inline: 17px; }
 	.rj-variation-values:has(.rj-ring-size) { gap: 9px; }
 	.rj-variation-values button.rj-ring-size { justify-content: center; min-width: 48px; min-height: 40px; padding: 8px 12px; border-radius: 4px; font-size: 13px; }
@@ -682,7 +696,7 @@
 	.rj-diamond-shapes button { border-radius: 4px; }
 	.rj-diamond-shapes button img { width: 25px; height: 25px; object-fit: contain; }
 	.rj-diamond-shapes button.selected { border-color: #cca646; background: #fff9eb; box-shadow: inset 0 0 0 1px #cca646; }
-	.metal-swatch { width: 23px; height: 23px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgb(0 0 0 / 12%); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 35%); }
+	.metal-swatch { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgb(0 0 0 / 8%); }
 	.metal-swatch[data-metal='white'] { background: linear-gradient(135deg, #b9bdc2 0%, #fafafa 42%, #d7dadf 63%, #aeb3b9 100%); }
 	.metal-swatch[data-metal='yellow'] { background: linear-gradient(135deg, #b99545 0%, #f6e5a4 42%, #d8b65f 65%, #aa8035 100%); }
 	.metal-swatch[data-metal='rose'] { background: linear-gradient(135deg, #b97f70 0%, #f5d4c7 42%, #d9a38f 65%, #b47b69 100%); }
@@ -697,19 +711,19 @@
 	.rj-other-attributes dd { margin: 0; }
 	.rj-lazy-social { min-height: 200px; }
 
-	.rj-pdp { color: #404040; font-family: 'Sarala', var(--font-body, sans-serif); }
-	.rj-breadcrumb, .rj-product, .rj-info, .rj-related { width: min(calc(100% - clamp(120px, 8.333vw, 160px)), 1760px); margin-inline: auto; }
-	.rj-breadcrumb { display: flex; gap: 8px; align-items: center; min-height: 63px; overflow: hidden; font-size: 14px; color: #a2a2a2; white-space: nowrap; }
+	.rj-pdp { color: #292f29; font-family: var(--font-body, 'Figtree', sans-serif); }
+	.rj-breadcrumb, .rj-product, .rj-info, .rj-related { width: calc(100% - 160px); margin-inline: auto; }
+	.rj-breadcrumb { display: flex; gap: 8px; align-items: center; min-height: 54px; overflow: hidden; font-size: 11px; color: #767b6d; white-space: nowrap; }
 	.rj-breadcrumb a { color: inherit; } .rj-breadcrumb .current { overflow: hidden; text-overflow: ellipsis; color: #505050; }
-	.rj-product { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 1.667vw, 32px); align-items: start; margin-top: 30px; }
+	.rj-product { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 12px; }
 	.rj-gallery { position: relative; min-width: 0; }
 	.rj-gallery-toolbar { position: absolute; top: 12px; right: 12px; z-index: 1; display: flex; justify-content: flex-end; gap: 8px; }
 	.rj-gallery-toolbar button { display: grid; place-items: center; width: 38px; height: 38px; padding: 8px; border: 1px solid #eee; border-radius: 50%; background: white; cursor: pointer; }
 	.rj-gallery-toolbar button.is-active { border-color: #c8a446; background: #fcf8ed; }
 	.rj-gallery-toolbar img { width: 100%; height: 100%; object-fit: contain; }
-	.rj-gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-	.rj-gallery-image { display: block; width: 100%; padding: 0; aspect-ratio: 1; overflow: hidden; border: 1px solid #f2f2f2; background: #fff; cursor: zoom-in; }
-	.rj-gallery-image img { width: 100%; height: 100%; object-fit: contain; }
+	.rj-gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+	.rj-gallery-image { display: block; width: 100%; padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; border-radius: 12px; background: #f5f5f2; cursor: zoom-in; }
+	.rj-gallery-image img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 	.rj-gallery-image:focus-visible { outline: 2px solid #c8a446; outline-offset: 3px; }
 	.rj-gallery-pages { display: none; }
 	@media (max-width: 639px) {
@@ -740,12 +754,12 @@
 	.rj-thumbnails button { aspect-ratio: 1; padding: 0; border: 1.5px solid transparent; border-radius: 5px; overflow: hidden; background: #fff; cursor: pointer; }
 	.rj-thumbnails button.active { border-color: #cca646; }
 	.rj-thumbnails img { width: 100%; height: 100%; object-fit: cover; }
-	.rj-details { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+	.rj-details { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 	.rj-title-row { display: block; }
-	.rj-title-row h1 { margin: 0; font-family: 'Sarala', sans-serif; font-size: 30px; font-weight: 400; line-height: 44px; letter-spacing: 0; color: #202020; text-transform: capitalize; }
-	.rj-price-row { display: flex; gap: 15px; align-items: baseline; flex-wrap: wrap; }
-	.rj-price-row strong { font-size: 29px; line-height: normal; color: #202020; }
-	.rj-price-row s { font-size: 18px; color: #ff7578; } .rj-price-row > span { font-size: 18px; color: #ff9233; }
+	.rj-title-row h1 { margin: 0; font: 400 30px/1.25 var(--font-heading, 'Castoro', serif); letter-spacing: -.025em; color: #292f29; text-transform: none; }
+	.rj-price-row { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+	.rj-price-row strong { font-size: 23px; font-weight: 550; line-height: 1.4; color: #292f29; }
+	.rj-price-row s { font-size: 14px; color: #888d80; } .rj-price-row > span { color: #8b6c30; font-size: 11px; }
 	.rj-product-meta { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; color: #707070; font: 400 14px/22px 'Lato', sans-serif; }
 	.rj-product-meta > i { width: 1px; height: 31px; flex: 0 0 1px; background: #c5c5c5; }
 	.rj-meta-summary { display: flex; gap: 10px; align-items: center; }
@@ -760,7 +774,7 @@
 	.rj-stars img { width: 20px; height: 20px; }
 	.rj-description { font-family: 'Lato', sans-serif; }
 	.rj-label { margin: 0 0 6px; color: #303030; font-size: 13px; font-weight: 500; line-height: 20px; }
-	.rj-description-copy { display: -webkit-box; overflow: hidden; color: #707070; font-size: 14px; line-height: 22px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+	.rj-description-copy { display: block; color: #687060; font-size: 14px; line-height: 1.8; }
 	.rj-description-copy :global(p) { margin: 0; }
 	.rj-details hr { width: 100%; margin: 1px 0; border: 0; border-top: 1px solid #eee; }
 	.rj-config { display: flex; width: 100%; flex-direction: column; gap: 20px; }
@@ -804,17 +818,41 @@
 	.rj-option select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 	.rj-size-guide { display: flex; box-sizing: border-box; width: calc(100% - 20px); height: 45px; margin-left: 10px; align-items: center; justify-content: space-between; padding: 10px 13px; border-radius: 6px; background: #e5f4ff; color: #404040; font: 12px 'Lato', sans-serif; }
 	.rj-size-guide b { display: flex; gap: 5px; align-items: center; color: #0157a8; font-family: 'Inter', sans-serif; font-weight: 500; } .rj-size-guide img { width: 25px; height: 25px; }
-	.rj-purchase { display: flex; box-sizing: border-box; width: calc(100% - 20px); margin-left: 10px; flex-direction: column; gap: 25px; }
-	.rj-purchase-actions { display: flex; flex-direction: column; gap: 20px; }
-	.rj-buy-row { display: grid; grid-template-columns: 138px minmax(0, 1fr) 100px; gap: 10px; height: 55px; }
-	.rj-qty { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; border: 1px solid #e2e2e2; border-radius: 5px; text-align: center; }
-	.rj-qty button { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; } .rj-qty img { width: 20px; height: 20px; }
-	.rj-add, .rj-share, .rj-buy-now { display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #d5d5d5; border-radius: 4px; font: 18px 'Sarala', sans-serif; cursor: pointer; }
-	.rj-add { background: #cca646; color: #fff; } .rj-share img { width: 22px; height: 22px; }
-	.rj-add { font-size: 20px; }
-	.rj-share, .rj-buy-now { background: #fff; color: #404040; } .rj-buy-now { width: 100%; height: 55px; border-color: #b0b0b0; font-size: 20px; }
-	.rj-buy-now img { width: 27px; height: 27px; }
-	.rj-add:disabled, .rj-buy-now:disabled { opacity: .55; cursor: not-allowed; }
+	.rj-purchase { display: flex; width: 100%; margin: 0; flex-direction: column; gap: 10px; }
+	.rj-quantity-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-size: 13px; }
+	.rj-qty { display: grid; grid-template-columns: 42px 40px 42px; height: 44px; align-items: center; border: 1px solid #dedfd8; border-radius: 5px; text-align: center; }
+	.rj-qty button { display: grid; width: 42px; height: 42px; place-items: center; padding: 0; border: 0; background: transparent; color: #292f29; cursor: pointer; }
+	.rj-qty output { font-size: 14px; }
+	.rj-secondary-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 10px; }
+	.rj-add, .rj-buy-now, .rj-purchase-wishlist { display: flex; min-height: 52px; align-items: center; justify-content: center; gap: 9px; padding: 12px 16px; border: 1px solid #c7c9bf; border-radius: 5px; background: #fff; color: #292f29; font: 550 14px/1.4 var(--font-body, sans-serif); cursor: pointer; }
+	.rj-buy-now { width: 100%; border-color: var(--rj-gold, #cca646); background: var(--rj-gold, #cca646); color: #fff; }
+	.rj-buy-now:hover { background: #b59135; }
+	.rj-add:hover, .rj-purchase-wishlist:hover, .rj-purchase-wishlist.is-active { border-color: #ad8b42; background: #faf6ea; }
+	.rj-purchase-wishlist { padding: 10px; }
+	.rj-add:disabled, .rj-buy-now:disabled, .rj-purchase-wishlist:disabled, .rj-qty button:disabled { opacity: .45; cursor: not-allowed; }
+	.rj-mobile-preview-title { display: none; }
+	.rj-carat-scale { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 14px; }
+	.rj-carat-scale > span { flex-shrink: 0; color: #71796a; font-size: 11px; }
+	.rj-carat-scale :global(.rj-carat-slider) { position: relative; display: flex; width: 100%; height: 44px; align-items: center; touch-action: none; user-select: none; }
+	.rj-carat-track { display: block; width: 100%; height: 4px; background: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--carat-steps) - 1px), #fff calc(100% / var(--carat-steps) - 1px), #fff calc(100% / var(--carat-steps))), var(--rj-gold, #cca646); }
+	.rj-carat-scale :global(.rj-carat-thumb) { top: 50%; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -14px; border: 1px solid var(--rj-gold, #cca646); border-radius: 50%; background: #fff; color: #292f29; font-size: 10px; cursor: grab; }
+	.rj-carat-scale :global(.rj-carat-thumb)::after { position: absolute; inset: -12px; content: ''; }
+	.rj-carat-scale :global(.rj-carat-thumb:focus-visible) { outline: 2px solid #99772e; outline-offset: 4px; }
+	.rj-carat-scale :global([data-disabled]) { opacity: .5; cursor: wait; }
+	.rj-product-eyebrow { margin: 0 0 12px; color: #767b6d; font-size: 10px; line-height: 1.6; letter-spacing: .13em; text-transform: uppercase; }
+	.rj-product-eyebrow span { letter-spacing: .04em; }
+	.rj-gallery-caption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 10px; color: #70766b; font-size: 11px; }
+	.rj-gallery-caption button { display: flex; min-height: 36px; align-items: center; gap: 6px; border: 0; background: transparent; color: #414a3d; font: inherit; cursor: pointer; }
+	.rj-product-help { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 12px; }
+	.rj-product-help a { margin-right: auto; color: #616956; text-underline-offset: 4px; text-decoration: underline; }
+	.rj-product-help button { min-height: 40px; padding: 0; border: 0; background: transparent; color: #616956; font: inherit; cursor: pointer; }
+	.rj-product-help button.is-active { color: #9c771c; }
+	.rj-variation-values select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #dedfd8; border-radius: 5px; background: #fff; color: #292f29; font: inherit; font-size: 14px; }
+	.rj-variation-controls .is-metal .rj-variation-values { gap: 12px; }
+	.rj-variation-controls .is-metal button { flex-direction: column; gap: 7px; min-width: 78px; padding: 6px 8px; border-color: transparent; background: transparent; font-size: 11px; }
+	.rj-variation-controls .is-metal button.selected .metal-swatch { outline: 1px solid #9f7c32; outline-offset: 4px; }
+	.rj-pdp :is(button, a, select):focus-visible { outline: 2px solid #99772e; outline-offset: 4px; }
+
 	.rj-delivery { display: flex; box-sizing: border-box; width: calc(100% - 20px); margin-left: 10px; flex-direction: column; gap: 15px; }
 	.rj-delivery > label { padding: 15px; border: 1px solid #efe9e3; border-radius: 5px; }
 	.rj-delivery > label { height: 108px; }
@@ -822,10 +860,10 @@
 	.rj-zip-input { display: flex; align-items: center; justify-content: space-between; height: 45px; padding: 0 15px; border: 1px solid #dedede; border-radius: 4px; }
 	.rj-zip-input > span { display: flex; gap: 8px; align-items: center; min-width: 0; }
 	.rj-zip-input img { width: 23px; height: 23px; } .rj-zip-input input { min-width: 0; border: 0; outline: 0; font: 12px 'Lato', sans-serif; } .rj-zip-input button { padding: 0; border: 0; background: none; color: #085ace; font: 14px 'Lato', sans-serif; cursor: pointer; white-space: nowrap; } .rj-zip-input button:disabled { opacity: .6; cursor: wait; }
-	.rj-service-row { display: flex; gap: 47px; align-items: center; justify-content: center; padding: 25px 0 0; border-top: 1px solid #e4e4e4; }
-	.rj-service-row > div { display: flex; gap: 10px; align-items: center; } .rj-service-row img { width: 40px; height: 40px; }
-	.rj-service-row span { display: flex; min-width: 0; flex-direction: column; } .rj-service-row b { font: 600 16px/18px 'Lato', sans-serif; } .rj-service-row small { color: #666; font: 12px/18px 'Sarala', sans-serif; }
-	.rj-payments { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 15px; border-radius: 4px; background: #f9f9f9; }
+	.rj-service-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; padding: 0; border: 0; }
+	.rj-service-row > div { display: flex; min-width: 0; flex-direction: column; gap: 8px; align-items: center; text-align: center; } .rj-service-row img { width: 27px; height: 27px; }
+	.rj-service-row span { display: flex; min-width: 0; flex-direction: column; } .rj-service-row b { font: 500 11px/1.5 var(--font-body, sans-serif); } .rj-service-row small { display: none; }
+	.rj-payments { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 16px 0; border-top: 1px solid #e4e5de; border-radius: 0; background: #fff; }
 	.rj-payment-logos { display: flex; gap: 15px; align-items: center; }
 	.rj-payment-logo { position: relative; display: block; flex: 0 0 auto; overflow: hidden; }
 	.rj-payment-logo img { position: absolute; display: block; max-width: none; }
@@ -836,24 +874,21 @@
 	.rj-payment-logo:nth-child(5) { width: 35px; height: 23px; } .rj-payment-logo:nth-child(5) img { top: -25.93%; left: -29.78%; width: 159.55%; height: 151.85%; }
 	.rj-payment-logo:nth-child(6) { width: 38px; height: 23px; } .rj-payment-logo:nth-child(6) img { top: -33.33%; left: -2.27%; width: 102.27%; height: 166.67%; }
 	.rj-payments p { margin: 0; color: #303030; font-size: 12px; line-height: 24px; } .rj-payments a { color: #a80139; font: 700 12px 'Lato', sans-serif; }
-	.rj-info { min-height: 747px; margin-top: 65px; overflow: hidden; border: 1px solid #e0e0e0; border-radius: 5px; background: #fff; }
-	.rj-detail-tabs { display: flex; height: 70px; align-items: center; justify-content: space-between; padding: 13px 50px; border-bottom: 1px solid #e0e0e0; }
+	.rj-info { min-height: 0; margin-top: 56px; overflow: hidden; border: 0; border-top: 1px solid #dedfd8; border-radius: 0; background: #fff; }
+	.rj-detail-tabs { display: flex; min-height: 64px; align-items: center; padding: 0; border-bottom: 1px solid #dedfd8; }
 	.rj-detail-tabs > div:first-child { display: flex; gap: 36px; align-items: flex-start; }
-	.rj-detail-tabs > div:first-child button { position: relative; padding: 0 0 7px; border: 0; background: none; color: #808080; font: 18px/18px 'Sarala', sans-serif; cursor: pointer; white-space: nowrap; }
+	.rj-detail-tabs > div:first-child button { position: relative; padding: 0 0 7px; border: 0; background: none; color: #808080; font: 500 14px/1.5 var(--font-body, sans-serif); cursor: pointer; white-space: nowrap; }
 	.rj-detail-tabs > div:first-child button.active { color: #303030; }
 	.rj-detail-tabs > div:first-child button.active::after { position: absolute; bottom: 0; left: 0; height: 2px; background: #cca646; content: ''; }
-	.rj-detail-tabs > div:first-child button:first-child.active::after { width: 125px; }
-	.rj-detail-tabs > div:first-child button:last-child.active::after { width: 50px; }
-	.rj-style-copy, .rj-style-copy button, .rj-detail-card header > div, .rj-detail-card header button { display: flex; align-items: center; }
-	.rj-style-copy { gap: 12px; padding: 3px 7px; color: #808080; font: 18px/18px 'Sarala', sans-serif; }
-	.rj-style-copy b { color: #cca646; font-weight: 400; }
-	.rj-style-copy button, .rj-detail-card header button { display: flex; min-width: 82px; height: 34px; flex: 0 0 auto; gap: 10px; align-items: center; justify-content: center; padding: 7px 10px; border: 0; border-radius: 5px; background: #003176; color: #fff; font: 14px/18px 'Sarala', sans-serif; white-space: nowrap; cursor: pointer; }
-	.rj-style-copy button img, .rj-detail-card header button img { width: 20px; height: 20px; }
-	.rj-detail-body { display: flex; flex-direction: column; gap: 35px; padding: 22px 49px 30px; }
+	.rj-detail-tabs > div:first-child button.active::after { width: 100%; }
+	.rj-detail-card header > div, .rj-detail-card header button { display: flex; align-items: center; }
+	.rj-detail-card header button { display: flex; min-width: 82px; height: 34px; flex: 0 0 auto; gap: 10px; align-items: center; justify-content: center; padding: 7px 10px; border: 0; border-radius: 5px; background: #003176; color: #fff; font: 14px/18px 'Sarala', sans-serif; white-space: nowrap; cursor: pointer; }
+	.rj-detail-card header button img { width: 20px; height: 20px; }
+	.rj-detail-body { display: flex; flex-direction: column; gap: 28px; padding: 28px 0; }
 	.rj-detail-description { display: flex; flex-direction: column; gap: 18px; color: #303030; font-size: 18px; }
 	.rj-detail-description > p { margin: 0; font: 18px/18px 'Lato', sans-serif; }
 	.rj-detail-description > p b { font-weight: 500; }
-	.rj-detail-description > div { display: flex; flex-direction: column; gap: 12px; color: #656565; font: 18px/30px 'Lato', sans-serif; text-transform: capitalize; }
+	.rj-detail-description > div { display: block; color: #687060; font: 400 14px/1.8 var(--font-body, sans-serif); text-transform: none; }
 	.rj-detail-description > div p { margin: 0; }
 	.rj-detail-main { display: grid; grid-template-columns: minmax(360px, 486fr) minmax(0, 710fr); gap: 24px; align-items: start; }
 	.rj-detail-visual { position: relative; height: 382px; min-width: 0; overflow: hidden; border-radius: 4px; background: #fff; }
@@ -879,8 +914,8 @@
 	.rj-detail-card header > div > span { min-width: 0; flex: 1 1 auto; overflow: hidden; color: #1f9eff; font: 16px/18px 'Lato', sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 	.rj-detail-card-body { padding: 12px 20px 20px; }
 	.rj-detail-card-body > p { margin: 0 0 28px; color: #808080; font: 16px/18px 'Sarala', sans-serif; }
-	.rj-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 50px; padding-left: 15px; }
-	.rj-detail-fact h3 { display: flex; gap: 10px; align-items: center; margin: 0; color: #454545; font: 18px/18px 'Sarala', sans-serif; text-transform: uppercase; }
+	.rj-detail-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 0; }
+	.rj-detail-fact h3 { display: flex; gap: 10px; align-items: center; margin: 0; color: #454d3f; font: 500 13px/1.5 var(--font-body, sans-serif); text-transform: none; }
 	.rj-detail-fact h3 > img:first-child { width: 28px; height: 28px; }
 	.rj-detail-fact h3 .rj-detail-info-icon { width: 14px; height: 14px; }
 	.rj-detail-fact p { margin: 10px 0 0 10px; color: #7c7c7c; font: 14px/18px 'Lato', sans-serif; }
@@ -1072,10 +1107,6 @@
 		.rj-detail-tabs { height: auto; min-height: 58px; padding: 12px 0; flex-wrap: wrap; gap: 14px; }
 		.rj-detail-tabs > div:first-child { gap: 12px; }
 		.rj-detail-tabs > div:first-child button { padding-bottom: 4px; font-size: 12px; line-height: 18px; }
-		.rj-style-copy { gap: 10px; padding: 2px 5px; font-size: 11px; line-height: 15px; }
-		.rj-style-copy > span { display: block; overflow-wrap: anywhere; }
-		.rj-style-copy button { width: 76px; height: 30px; padding: 5px 10px; font-size: 11px; }
-		.rj-style-copy button img { width: 20px; height: 20px; }
 		.rj-detail-body { gap: 22px; padding: 22px 10px 10px; }
 		.rj-detail-description { gap: 18px; font-size: 18px; }
 		.rj-detail-description > p { font-size: 18px; line-height: 18px; }
@@ -1135,5 +1166,49 @@
 		.rj-testimonial-group { gap: 12px; }
 		.rj-testimonial-group[aria-hidden='true'] { display: none; }
 		.rj-testimonial-card { width: calc(100vw - 30px); flex-basis: calc(100vw - 30px); scroll-snap-align: center; }
+	}
+	@media (max-width: 1199px) and (min-width: 768px) { .rj-breadcrumb, .rj-product, .rj-info, .rj-related { width: calc(100% - 64px); } .rj-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; } .rj-gallery-grid { grid-template-columns: 1fr; } .rj-title-row h1 { font-size: 27px; } }
+	@media (max-width: 767px) {
+		.rj-breadcrumb, .rj-product, .rj-info, .rj-related { width: calc(100% - 40px); }
+		.rj-product { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 0; }
+		.rj-breadcrumb { min-height: 44px; font-size: 10px; }
+		.rj-gallery-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 100%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+		.rj-gallery-grid::-webkit-scrollbar { display: none; } .rj-gallery-image { scroll-snap-align: start; }
+		.rj-gallery-caption { padding-block: 3px 0; font-size: 10px; }
+		.rj-gallery-pages { display: flex; align-items: center; justify-content: center; gap: 0; margin-top: 0; }
+		.rj-gallery-pages button { display: grid; width: 28px; height: 44px; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+		.rj-gallery-pages span { width: 5px; height: 5px; border-radius: 50%; background: #d5d1c9; } .rj-gallery-pages button.active span { background: #a7802c; }
+		.rj-details { gap: 18px; } .rj-product-eyebrow { margin-bottom: 8px; font-size: 9px; }
+		.rj-title-row h1 { font-size: 25px; line-height: 1.3; } .rj-price-row strong { font-size: 22px; }
+		.rj-variation-controls fieldset { padding-block: 16px; } .rj-variation-values { gap: 8px; }
+		.rj-purchase { width: 100%; margin: 0; gap: 10px; } .rj-buy-now { min-height: 52px; height: auto; font-size: 14px; }
+		.rj-add { font-size: 14px; } .rj-purchase-wishlist { min-height: 52px; }
+		.rj-service-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; gap: 8px; min-height: 0; padding: 0; }
+		.rj-service-row > div, .rj-service-row > div:nth-child(3) { grid-column: auto; flex-direction: column; gap: 8px; }
+		.rj-service-row img { width: 26px; height: 26px; } .rj-service-row b { font-size: 10px; line-height: 1.5; white-space: normal; }
+		.rj-payments { width: 100%; margin: 0; min-height: 0; padding: 16px 0; } .rj-payment-logos { gap: 10px; }
+		.rj-info { margin-top: 36px; } .rj-detail-tabs { padding-inline: 0; } .rj-detail-tabs > div:first-child { gap: 28px; } .rj-detail-tabs > div:first-child button { font-size: 13px; }
+		.rj-detail-body { padding: 22px 0; gap: 24px; } .rj-detail-facts { grid-template-columns: 1fr; gap: 18px; }
+		.rj-detail-description > div { font-size: 13px; line-height: 1.8; }
+	}
+	@media (max-width: 767px) {
+		.rj-product { display: flex; flex-direction: column; gap: 18px; } .rj-gallery { order: 0; width: 100%; }
+		.rj-details { display: flex; width: 100%; }
+		.rj-variation-controls { display: flex; }
+		.rj-pdp.rj-editorial-products .rj-mobile-preview-title { display: block; order: 1; width: 100%; padding: 16px 0 8px; margin: 0; color: #414a3d; font: 500 13px/1.5 var(--font-body, sans-serif) !important; }
+		.rj-variation-controls fieldset { order: 0; width: 100%; padding: 16px 0; }
+		.rj-variation-controls fieldset:has(.rj-diamond-shapes) { order: 2; padding-block: 0 8px; border: 0; }
+		.rj-variation-controls fieldset.is-carat { order: 3; padding-block: 0 12px; }
+		.rj-variation-controls :is(fieldset.is-carat, fieldset:has(.rj-diamond-shapes)) legend { width: auto; min-height: 44px; display: flex; align-items: center; margin: 0 10px 0 0; font-size: 12px; }
+		.rj-variation-controls :is(fieldset.is-carat, fieldset:has(.rj-diamond-shapes)) legend span { display: none; }
+		.rj-variation-controls :is(fieldset.is-carat, fieldset:has(.rj-diamond-shapes)) .rj-variation-values { clear: none; flex-wrap: nowrap; }
+		.rj-variation-controls .rj-diamond-shapes { gap: 6px; overflow-x: auto; padding: 1px; }
+		.rj-diamond-shapes button { flex: 0 0 44px; min-width: 44px; padding: 5px; } .rj-diamond-shapes button > span { display: none; }
+		.rj-diamond-shapes button img { width: 30px; height: 30px; }
+		.rj-carat-scale { gap: 10px; } .rj-carat-scale > span { font-size: 10px; }
+		.rj-gallery-pages { justify-content: flex-start; gap: 8px; overflow-x: auto; padding: 4px 0 0; scrollbar-width: none; }
+		.rj-gallery-pages button { flex: 0 0 60px; width: 60px; height: 62px; border-bottom: 2px solid transparent; }
+		.rj-gallery-pages button.active { border-bottom-color: var(--rj-gold, #cca646); } .rj-gallery-pages button img { display: block; width: 56px; height: 56px; object-fit: contain; background: #f5f5f2; }
+		.rj-gallery-pages span { display: none; }
 	}
 </style>

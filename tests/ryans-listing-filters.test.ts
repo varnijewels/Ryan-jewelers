@@ -25,7 +25,7 @@ describe('category listing filters', () => {
 		expect(applyClientFilters([product], new URL('https://test/products?uiStatus=In%20Stock'))).toEqual([product])
 		expect(applyClientFilters([product], new URL('https://test/products?uiStatus=Out%20of%20stock'))).toEqual([])
 	})
-	it('shows new banners on every main category but never on a subcategory', () => {
+	it('recognizes main category routes separately from subcategory routes', () => {
 		for (const category of catalogNavigation) {
 			expect(mainCategoryForUrl(new URL(category.href, 'https://test'))?.name).toBe(category.name)
 			for (const child of category.children) expect(mainCategoryForUrl(new URL(child.href, 'https://test'))).toBeUndefined()
