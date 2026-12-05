@@ -23,10 +23,13 @@
 		return () => { window.removeEventListener('popstate', close); document.body.style.overflow = overflow; previous?.focus() }
 	})
 	async function update(item: any, qty: number) {
+		if (busy) return
 		error = ''
 		try {
-			if (qty === 0) await cartState.remove({ cartId: cartState.cart.id, lineId: item.id })
-			else await cartState.update({ lineId: item.id, productId: item.productId, variantId: item.variantId, qty })
+			// Litekart removes a line with quantity zero; its DELETE endpoint rejects this request.
+			await cartState.update({ lineId: item.id, productId: item.productId, variantId: item.variantId, qty })
+			const updatedItem = cartState.cart?.lineItems?.find((line: any) => line.id === item.id)
+			if (Number(updatedItem?.qty || 0) !== qty) throw new Error('Cart update failed')
 		} catch { error = 'Unable to update your cart. Please try again.' }
 	}
 	async function checkout() {
