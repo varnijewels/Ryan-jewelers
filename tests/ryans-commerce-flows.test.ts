@@ -90,7 +90,7 @@ describe('Ryan critical commerce flows', () => {
 			readFile('src/routes/(www)/auth/reset-password/+page.svelte', 'utf8'),
 			readFile('src/routes/(www)/products/[slug]/components/product-reviews-section.svelte', 'utf8'),
 			readFile('src/lib/theme/ryans-jewels/RyansJewelsOrderDetailsPage.svelte', 'utf8'),
-			readFile('src/routes/(www)/order-tracking/+page.svelte', 'utf8')
+			readFile('src/lib/theme/ryans-jewels/RyansJewelsTrackOrderPage.svelte', 'utf8')
 		])
 		expect(buyAgain).toContain('buyAgainItems(response)')
 		expect(buyAgain).toContain('await cartState.addOrUpdate')

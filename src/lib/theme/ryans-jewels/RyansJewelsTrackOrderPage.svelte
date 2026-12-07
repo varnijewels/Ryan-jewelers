@@ -1,240 +1,112 @@
 <script lang="ts">
-	import { page } from '$app/state'
-	import { getUserState } from '$lib/core/stores/index.js'
+	import { navigating } from '$app/state'
+	import { ArrowUpRight, Package, Search, Truck } from '@lucide/svelte'
 	import RyansJewelsAccountSidebar from './RyansJewelsAccountSidebar.svelte'
+	import { productReviewHref } from './commerce-flow.js'
 
-	let { orderTrackingModule = null }: { orderTrackingModule?: any } = $props()
-	const userState = getUserState()
-	let orderId = $state(page.url.searchParams.get('otp') || page.url.searchParams.get('order') || '')
-	let email = $state(page.url.searchParams.get('email') || '')
-	const order = $derived(orderTrackingModule?.order)
-	const orderNo = $derived(order?.parentOrderNo || order?.orderNo || orderId)
-	const status = $derived(titleCase(order?.status || 'processing'))
-	const invoiceLink = $derived(order?.invoiceLink || order?.invoiceUrl || order?.fulfillment?.invoiceUrl || order?.fulfillments?.find((entry: any) => entry?.invoiceUrl)?.invoiceUrl || '')
-	const origin = $derived(place(order?.fulfillment?.pickup || order?.fulfillments?.[0]?.pickup, 'Surat, India'))
-	const destination = $derived(place(order?.shippingAddress, 'California, USA'))
-	const progress = $derived(statusProgress(order?.status))
-	const timeline = $derived(timelineEntries(order))
+	let { data }: { data: any } = $props()
+	const pending = $derived(navigating.to?.url.pathname === '/order-tracking')
+	const signInHref = $derived('/?'+new URLSearchParams({ show_auth: 'true', login: 'true', redirect: '/order-tracking' + (data.orderNumber ? '?order=' + encodeURIComponent(data.orderNumber) : '') }))
 
-	$effect(() => {
-		if (!email && userState.user?.email) email = userState.user.email
-	})
-
-	function titleCase(value: string) {
-		return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+	function titleCase(value = '') {
+		return String(value).replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())
 	}
-
-	function formatDate(value: string | number | Date, timeline = false) {
+	function date(value: any) {
+		if (!value) return ''
 		const parsed = new Date(value)
-		if (Number.isNaN(parsed.getTime())) return '—'
-		if (timeline) return `${String(parsed.getDate()).padStart(2, '0')}/ ${parsed.toLocaleString('en-US', { month: 'long' })} / ${parsed.getFullYear()}`
-		return parsed.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+		return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 	}
-
-	function formatTime(value: string | number | Date) {
-		const parsed = new Date(value)
-		return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-	}
-
-	function place(address: any, fallback: string) {
-		if (!address) return fallback
-		return [address.city, address.country || address.countryCode].filter(Boolean).join(', ') || fallback
-	}
-
-	function statusProgress(value = '') {
-		const steps: Record<string, number> = { pending: 10, processing: 28, processed: 32, packed: 40, packing: 40, shipped: 47, out_for_delivery: 78, delivered: 100, cancelled: 0 }
-		return steps[String(value).toLowerCase()] ?? 20
-	}
-
-	function timelineEntries(currentOrder: any) {
-		const entries = currentOrder?.tracking || currentOrder?.timeline || []
-		if (Array.isArray(entries) && entries.length) return entries.map((entry: any) => ({
-			date: entry.created_at || entry.createdAt || entry.timestamp,
-			label: titleCase(entry.status || entry.title || entry.message || 'Order Updated'),
-			location: entry.location || entry.comment || origin
-		}))
-		return currentOrder ? [{ date: currentOrder.updatedAt || currentOrder.createdAt, label: `Order ${status}`, location: origin }] : []
+	function shipment(order: any) {
+		const fulfillments = [...(order.fulfillments || []), ...(order.fulfillment ? [order.fulfillment] : [])]
+		return fulfillments.find(entry => entry.trackingNumber) || fulfillments[0] || {}
 	}
 </script>
 
-<svelte:head>
-	<title>Track Your Order | Ryan Jewelers</title>
-</svelte:head>
+<svelte:head><title>Track Your Order | Ryan Jewelers</title><meta name="robots" content="noindex, nofollow" /><meta name="referrer" content="no-referrer" /></svelte:head>
 
-<div class="rj-track-shell">
-	<RyansJewelsAccountSidebar />
-	<main class="rj-track-content">
-		<header class="rj-track-heading">
-			<h1>Track Your Order</h1>
-			<p>Enter your order details to check the current status</p>
-		</header>
-
-		<section class="rj-track-card">
-			<div class="rj-track-card-heading">
-				<h2>Find your order</h2>
-				<p>Enter your order ID and email address to track your order</p>
-			</div>
-
-			<form action="/order-tracking" method="GET" data-sveltekit-reload>
-				<div class="rj-track-fields">
-					<label>
-						<span>Order ID</span>
-						<input name="otp" bind:value={orderId} autocomplete="off" required aria-label="Order ID" />
-					</label>
-					<label>
-						<span>Email Address</span>
-						<input name="email" type="email" bind:value={email} autocomplete="email" required aria-label="Email Address" />
-					</label>
+<div class="rj-track-shell" class:guest={!data.signedIn}>
+	{#if data.signedIn}<RyansJewelsAccountSidebar />{/if}
+	<main aria-labelledby="tracking-title">
+		<header class="page-heading"><p class="eyebrow">Your Ryan Jewelers order</p><h1 id="tracking-title">Follow your piece.</h1><p>From our hands to yours. Check the latest updates on your order.</p></header>
+		<section class="lookup" aria-labelledby="lookup-title">
+			<div class="lookup-heading"><Package size={24} strokeWidth={1.2} aria-hidden="true" /><div><h2 id="lookup-title">Track your order</h2><p>{data.mode === 'account' ? 'Enter the order number shown in your order history.' : 'Use the numeric tracking code and checkout email from your order confirmation.'}</p></div></div>
+			<form action="/order-tracking" method="GET" aria-busy={pending}>
+				<div class="fields">
+					{#if data.mode === 'account'}
+						<label>Order number<input name="order" value={data.orderNumber} maxlength="100" required autocomplete="off" placeholder="Your order number" /></label>
+					{:else}
+						<label>Tracking code / OTP<input name="otp" value={data.otp} inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required autocomplete="off" placeholder="Code from your confirmation" /></label>
+						<label>Checkout email<input name="email" type="email" value={data.email} maxlength="254" required autocomplete="email" placeholder="you@example.com" /></label>
+					{/if}
 				</div>
-				<button type="submit">Track Order <img src="/ryans-jewels/account/dashboard-search.svg" alt="" /></button>
+				<div class="lookup-actions"><button class="rj-auth-submit" type="submit" disabled={pending}><Search size={16} aria-hidden="true" />{pending ? 'Finding your order…' : 'Track order'}</button>{#if data.signedIn}<a href="/my/orders">View my orders <ArrowUpRight size={14} aria-hidden="true" /></a>{:else}<a href={signInHref}>Sign in to view your orders <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}</div>
 			</form>
 		</section>
 
-		{#if orderTrackingModule}
-			{#if orderTrackingModule.loading}
-				<div class="rj-track-message" aria-live="polite">Finding your order…</div>
-			{:else if order?.orderNo}
-				<section class="rj-track-summary">
-					<div class="rj-track-order-meta">
-						<div><span>Order ID:</span> <strong>{orderNo}</strong> <em class={String(order.status || '').toLowerCase()}><i></i>{status}</em></div>
-						<p>Placed on {formatDate(order.createdAt)}</p>
-					</div>
-					<div class="rj-track-actions">
-						<button type="button" title={invoiceLink ? 'Open invoice' : 'Print or save invoice as PDF'} onclick={() => invoiceLink ? window.open(invoiceLink, '_blank', 'noopener,noreferrer') : window.print()}>Invoice <img src="/ryans-jewels/account/track-invoice.svg" alt="" /></button>
-						<a href={`/order-details/${orderNo}?otp=${encodeURIComponent(orderId)}&email=${encodeURIComponent(email)}`}>Order Details <img src="/ryans-jewels/account/track-details.svg" alt="" /></a>
-						<button type="button" onclick={() => window.print()}>Print <img src="/ryans-jewels/account/track-print.svg" alt="" /></button>
-					</div>
+		{#if pending}<p class="message" role="status">Finding your order…</p>
+		{:else if data.message}<div class="message" role="alert"><p>{data.message}</p>{#if data.signInRequired}<a href={signInHref}>Sign in to your account <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}</div>{/if}
+
+		{#if !pending}
+			{#each data.orders as order, index (order.id || order.orderNo || index)}
+				{@const fulfillment = shipment(order)}
+				{@const trackingNumber = fulfillment.trackingNumber || order.trackingNumber}
+				{@const estimate = order.estimatedDeliveryDate || order.deliveryDate || fulfillment.estimatedDeliveryDate}
+				{@const events = Array.isArray(order.tracking) ? order.tracking : Array.isArray(order.timeline) ? order.timeline : []}
+				<section class="order" aria-label={'Tracking for order ' + (order.orderNo || order.parentOrderNo || order.id)}>
+					<header class="order-heading"><div><p class="eyebrow">Order {order.orderNo || order.parentOrderNo || order.id}</p><h2>{titleCase(order.status || 'Status unavailable')}</h2>{#if date(order.createdAt)}<p>Placed {date(order.createdAt)}</p>{/if}</div><Truck size={32} strokeWidth={1} aria-hidden="true" /></header>
+					<div class="shipment"><div><span>Tracking number</span><strong>{trackingNumber || 'Not assigned yet'}</strong></div><div><span>Carrier</span><strong>{fulfillment.courierName || fulfillment.shippingProvider || 'Awaiting shipment details'}</strong></div><div><span>Estimated delivery</span><strong>{date(estimate) || 'We’ll update you when available'}</strong></div></div>
+					{#if order.lineItems?.length}<div class="items">{#each order.lineItems as item, itemIndex (item.id || itemIndex)}<div class="item">{#if item.thumbnail || item.img}<img src={item.thumbnail || item.img} alt="" width="64" height="64" />{/if}<div><strong>{item.title || item.name || 'Your jewellery'}</strong>{#if item.qty || item.quantity}<p>Quantity: {item.qty || item.quantity}</p>{/if}{#if String(order.status).toLowerCase() === 'delivered' && item.slug}<a href={productReviewHref(item)}>Write a review <ArrowUpRight size={12} aria-hidden="true" /></a>{/if}</div></div>{/each}</div>{/if}
+					<div class="timeline"><h3>Delivery updates</h3>{#if events.length}<ol>{#each events as event, eventIndex (event.id || eventIndex)}<li><i aria-hidden="true"></i><div><strong>{titleCase(event.status || event.title || event.message || 'Order updated')}</strong>{#if date(event.createdAt || event.created_at || event.timestamp)}<time>{date(event.createdAt || event.created_at || event.timestamp)}</time>{/if}{#if event.location || event.comment}<p>{event.location || event.comment}</p>{/if}</div></li>{/each}</ol>{:else}<p>There are no delivery updates yet. The latest order status is shown above.</p>{/if}</div>
+					<footer>{#if data.mode === 'account'}<a href={'/my/orders/' + encodeURIComponent(order.parentOrderNo || order.orderNo || order.id)}>View order details <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}<a href="/contact-us">Need help with this order? <ArrowUpRight size={14} aria-hidden="true" /></a></footer>
 				</section>
-
-				<section class="rj-delivery-card">
-					<header>
-						<h2>Delivery Progress</h2>
-						<p>Estimated Delivery: {formatDate(order.estimatedDeliveryDate || order.deliveryDate || new Date(new Date(order.createdAt).getTime() + 5 * 86400000))}</p>
-					</header>
-
-					<div class="rj-route">
-						<span><img src="/ryans-jewels/account/track-origin.svg" alt="" />{origin}</span>
-						<i></i>
-						<span><img src="/ryans-jewels/account/track-destination.svg" alt="" />{destination}</span>
-					</div>
-					<div class="rj-progress"><i style:width={`${progress}%`}></i><b style:left={`${progress}%`}></b></div>
-
-					<div class="rj-timeline">
-						<h3>Deliver Timeline History</h3>
-						<div class="rj-timeline-list">
-							{#each timeline as entry, index (entry.date || index)}
-								<div class="rj-timeline-row">
-									<i></i>
-									<div><time>{formatDate(entry.date, true)}</time><small>{formatTime(entry.date)}</small></div>
-									<div><strong>{entry.label}</strong><small>{entry.location}</small></div>
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-			{:else}
-				<div class="rj-track-message invalid"><strong>Order not found</strong><span>Please check your order ID and email address.</span></div>
-			{/if}
+			{/each}
 		{/if}
 	</main>
 </div>
 
 <style>
-	.rj-track-shell {
-		display: grid;
-		box-sizing: border-box;
-		grid-template-columns: clamp(225px, 15.625vw, 300px) minmax(0, 1fr);
-		width: min(calc(100% - clamp(120px, 8.333vw, 160px)), 1760px);
-		min-height: 614px;
-		gap: clamp(30px, 2.083vw, 40px);
-		align-items: start;
-		margin: 44px auto 60px;
-	}
-
-	.rj-track-content { min-width: 0; color: #202020; font-family: 'Lato', sans-serif; }
-	.rj-track-heading { width: 415px; height: 56px; overflow: hidden; }
-	.rj-track-heading h1 { margin: 0; font: 600 22px/22px 'Lato', sans-serif; }
-	.rj-track-heading p { margin: 12px 0 0; color: #606060; font: 400 19px/22px 'Lato', sans-serif; white-space: nowrap; }
-
-	.rj-track-card {
-		box-sizing: border-box;
-		width: 100%;
-		height: 252px;
-		margin-top: 32px;
-		padding: 20px;
-		border: 1px solid #c2c2c2;
-		border-radius: 6px;
-		background: #fff;
-		box-shadow: -5px 5px 3px rgba(226, 226, 226, .3);
-	}
-
-	.rj-track-card-heading { width: 350px; height: 41px; }
-	.rj-track-card-heading h2 { margin: 0; color: #404040; font: 600 16px/19px 'Lato', sans-serif; }
-	.rj-track-card-heading p { margin: 5px 0 0; color: #606060; font: 400 14px/17px 'Lato', sans-serif; white-space: nowrap; }
-	.rj-track-card form { margin-top: 25px; }
-	.rj-track-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-	.rj-track-fields label { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
-	.rj-track-fields span { font: 700 16px/26px 'Sarala', sans-serif; }
-	.rj-track-fields input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 5px; outline: 0; background: #f9f9f9; color: #202020; font: 400 16px/22px 'Lato', sans-serif; }
-	.rj-track-fields input:focus { box-shadow: inset 0 0 0 1px #cca646; }
-	.rj-track-card button { display: flex; width: 100%; height: 48px; gap: 10px; align-items: center; justify-content: center; margin-top: 20px; padding: 0; border: 0; border-radius: 5px; background: #cca646; color: #fff; font: 600 16px/19px 'Lato', sans-serif; cursor: pointer; }
-	.rj-track-card button:hover { background: #bd993e; }
-	.rj-track-card button img { width: 20px; height: 20px; filter: brightness(0) invert(1); }
-
-	.rj-track-message { display: flex; box-sizing: border-box; width: 100%; min-height: 90px; align-items: center; justify-content: center; margin-top: 32px; border: 1px solid #c2c2c2; border-radius: 6px; color: #606060; font-size: 14px; }
-	.rj-track-message.invalid { flex-direction: column; gap: 5px; }
-	.rj-track-message.invalid strong { color: #202020; font-size: 16px; }
-	.rj-track-summary { display: flex; box-sizing: border-box; width: 100%; height: 90px; align-items: center; justify-content: space-between; margin-top: 32px; padding: 22px 25px; border: 1px solid #c2c2c2; border-radius: 6px; background: #fff; }
-	.rj-track-order-meta { height: 46px; }
-	.rj-track-order-meta > div { display: flex; height: 24px; gap: 8px; align-items: center; white-space: nowrap; }
-	.rj-track-order-meta span { color: #707070; font-size: 20px; line-height: 24px; }
-	.rj-track-order-meta strong { max-width: 230px; overflow: hidden; font-size: 20px; line-height: 24px; text-overflow: ellipsis; }
-	.rj-track-order-meta em { display: flex; gap: 4px; align-items: center; color: #ffb13b; font: 600 16px/19px 'Lato', sans-serif; text-transform: capitalize; }
-	.rj-track-order-meta em.delivered { color: #00c41d; }
-	.rj-track-order-meta em.cancelled { color: #f63049; }
-	.rj-track-order-meta em.processing { color: #0071fb; }
-	.rj-track-order-meta em i { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: currentColor; }
-	.rj-track-order-meta p { margin: 5px 0 0; color: #606060; font-size: 14px; line-height: 17px; }
-	.rj-track-actions { display: flex; gap: 22px; align-items: center; }
-	.rj-track-actions a, .rj-track-actions button { display: flex; box-sizing: border-box; height: 43px; gap: 10px; align-items: center; justify-content: center; padding: 0 10px; border: 1px solid #c2c2c2; border-radius: 6px; background: #fff; color: #202020; font: 400 16px/19px 'Lato', sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
-	.rj-track-actions button:disabled { cursor: default; }
-	.rj-track-actions img { width: 19px; height: 19px; }
-
-	.rj-delivery-card { box-sizing: border-box; width: 100%; height: 675px; margin-top: 20px; padding: 24px 25px; border: 1px solid #c2c2c2; border-radius: 10px; background: #fff; }
-	.rj-delivery-card > header { height: 49px; }
-	.rj-delivery-card > header h2 { margin: 0; font: 600 22px/22px 'Lato', sans-serif; }
-	.rj-delivery-card > header p { margin: 10px 0 0; color: #606060; font: 400 14px/17px 'Lato', sans-serif; }
-	.rj-route { display: flex; height: 40px; align-items: center; margin-top: 28px; }
-	.rj-route span { display: flex; box-sizing: border-box; min-width: 111px; height: 40px; gap: 6px; align-items: center; justify-content: center; padding: 0 12px; border-radius: 23px; background: #fafafa; font: 400 12px/20px 'Sarala', sans-serif; white-space: nowrap; }
-	.rj-route span:last-child { min-width: 135px; padding-inline: 17px; }
-	.rj-route span img { width: 18px; height: 18px; }
-	.rj-route > i { height: 0; flex: 1; margin-inline: 16px; border-top: 1px dashed #202020; }
-	.rj-progress { position: relative; height: 15px; margin-top: 23px; border-radius: 4px; background: linear-gradient(#f5f5f5, #f5f5f5) center/100% 5px no-repeat; }
-	.rj-progress i { position: absolute; top: 5px; left: 0; height: 5px; border-radius: 4px; background: #cca646; }
-	.rj-progress b { position: absolute; top: 0; box-sizing: border-box; width: 15px; height: 15px; transform: translateX(-100%); border: 3px solid #f28b82; border-radius: 50%; background: #cca646; }
-	.rj-timeline { margin-top: 40px; padding-top: 24px; border-top: 1px solid #d9d9d9; }
-	.rj-timeline h3 { margin: 0 0 24px; font: 600 16px/19px 'Lato', sans-serif; }
-	.rj-timeline-list { display: flex; width: 240px; max-height: 335px; flex-direction: column; gap: 22px; overflow: auto; }
-	.rj-timeline-row { position: relative; display: grid; min-height: 29px; grid-template-columns: 8px 94px minmax(0, 1fr); column-gap: 7px; }
-	.rj-timeline-row > i { position: relative; width: 8px; height: 8px; margin-top: 3px; border-radius: 50%; background: #cca646; }
-	.rj-timeline-row:not(:last-child) > i::after { position: absolute; top: 13px; left: 3px; width: 1px; height: 38px; background: #cca646; content: ''; }
-	.rj-timeline-row > div { display: flex; min-width: 0; flex-direction: column; }
-	.rj-timeline-row > div:last-child { margin-left: 18px; }
-	.rj-timeline-row time { color: #202020; font-size: 11px; line-height: 13px; white-space: nowrap; }
-	.rj-timeline-row strong { overflow: hidden; font: 500 14px/17px 'Lato', sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-	.rj-timeline-row small { overflow: hidden; color: #606060; font: 400 10px/12px 'Lato', sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-
-	@media (max-width: 900px) {
-		.rj-track-shell { display: block; width: calc(100% - 32px); min-height: 0; margin: 24px auto 40px; }
-		.rj-track-content { margin-top: 24px; }
-		.rj-track-heading { width: 100%; }
-		.rj-track-card { height: auto; min-height: 252px; }
-		.rj-track-fields { grid-template-columns: 1fr; }
-		.rj-track-summary { height: auto; flex-direction: column; gap: 18px; align-items: flex-start; }
-		.rj-track-actions { width: 100%; flex-wrap: wrap; gap: 10px; }
-		.rj-delivery-card { height: auto; min-height: 675px; }
-		.rj-route span { min-width: 0; }
-		.rj-route > i { margin-inline: 8px; }
-		.rj-timeline-list { width: 100%; }
-	}
+	.rj-track-shell { display: grid; grid-template-columns: clamp(225px, 15.625vw, 300px) minmax(0, 1fr); width: min(calc(100% - clamp(64px, 8.333vw, 160px)), 1760px); gap: 40px; align-items: start; margin: 44px auto 64px; color: var(--rj-ink, #404040); }
+	.rj-track-shell.guest { display: block; max-width: 1100px; }
+	main { min-width: 0; }
+	.page-heading { margin-bottom: 28px; }
+	.eyebrow { margin: 0 0 10px; color: #8b682c; font-size: 10px; letter-spacing: .15em; text-transform: uppercase; }
+	h1 { margin: 0 0 12px; font: 400 clamp(34px, 3vw, 48px)/1.1 'Inria Serif', serif; }
+	h2 { margin: 0; font: 400 26px/1.2 'Inria Serif', serif; }
+	p { margin: 0; color: #74746d; font-size: 13px; font-weight: 400; line-height: 1.7; }
+	.lookup, .order { padding: 28px; border: 1px solid #e5dfd4; border-radius: 8px; background: #fff; }
+	.lookup-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+	.lookup-heading h2 { font-size: 24px; margin-bottom: 5px; }
+	.lookup-heading > :global(svg) { flex-shrink: 0; color: #9b7835; }
+	.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px; }
+	label { display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
+	input { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #dedbd5; border-radius: 5px; background: #fff; font: inherit; font-size: 14px; }
+	input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #8b682c; outline-offset: 3px; }
+	.lookup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; margin-top: 24px; }
+	button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 28px; border: 0; border-radius: 5px; background: #957025; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+	button:disabled { opacity: .6; cursor: wait; }
+	a { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-size: 12px; text-underline-offset: 5px; }
+	.message { margin-top: 20px; padding: 20px 24px; border: 1px solid #e5dfd4; border-radius: 5px; background: #faf8f3; }
+	.message a { margin-top: 12px; }
+	.order { margin-top: 24px; }
+	.order-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 24px; }
+	.order-heading h2 { margin-bottom: 8px; }
+	.order-heading :global(svg) { color: #8b682c; }
+	.shipment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 22px 0; border-block: 1px solid #eee8df; }
+	.shipment span { display: block; margin-bottom: 8px; color: #74746d; font-size: 11px; }
+	.shipment strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+	.items { display: grid; gap: 16px; padding-top: 24px; }
+	.item { display: flex; align-items: center; gap: 16px; }
+	.item img { object-fit: contain; border-radius: 5px; background: #faf9f6; }
+	.item strong { font-size: 13px; font-weight: 500; }
+	.timeline { margin-top: 28px; }
+	h3 { font-size: 14px; font-weight: 500; margin: 0 0 16px; }
+	ol { margin: 0; padding: 0; list-style: none; }
+	li { position: relative; display: flex; gap: 18px; padding-bottom: 24px; }
+	li:not(:last-child)::before { position: absolute; top: 12px; bottom: 0; left: 4px; border-left: 1px solid #e5dfd4; content: ''; }
+	li i { z-index: 1; flex: 0 0 9px; height: 9px; margin-top: 4px; border-radius: 50%; background: #9b7835; }
+	li strong { display: block; font-size: 13px; font-weight: 500; }
+	time { display: block; margin-top: 4px; color: #74746d; font-size: 11px; }
+	.order footer { display: flex; flex-wrap: wrap; gap: 24px; padding-top: 20px; margin-top: 12px; border-top: 1px solid #eee8df; }
+	@media (max-width: 900px) { .rj-track-shell { display: block; width: calc(100% - 32px); margin-top: 24px; } main { margin-top: 24px; } }
+	@media (max-width: 600px) { .lookup, .order { padding: 22px 18px; } .lookup-heading { align-items: flex-start; gap: 12px; } .lookup-actions { align-items: flex-start; gap: 20px; } .lookup-actions button { width: 100%; } .shipment { grid-template-columns: 1fr; gap: 18px; } }
 </style>

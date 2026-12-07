@@ -34,7 +34,7 @@
 								<div class="rj-order-heading">
 									<div><a href="/my/orders/{orderId}">{row.item.title || 'Jewellery Order'}</a><p>{row.item.description || row.item.subtitle || 'Your Ryan Jewelers order and product details.'}</p></div>
 									<div class="rj-order-actions">
-										{#if status !== 'cancelled'}<a class="tracking" href="/order-tracking?order={orderId}">Track Order <img src="/ryans-jewels/account/dashboard-order-truck.svg" alt="" /></a>{/if}
+										{#if status !== 'cancelled'}<a class="tracking" href={'/order-tracking?order=' + encodeURIComponent(orderId)}>Track Order <img src="/ryans-jewels/account/dashboard-order-truck.svg" alt="" /></a>{/if}
 										<a class="details" href="/my/orders/{orderId}">Order Details <img src="/ryans-jewels/account/dashboard-arrow-right.svg" alt="" /></a>
 									</div>
 								</div>
