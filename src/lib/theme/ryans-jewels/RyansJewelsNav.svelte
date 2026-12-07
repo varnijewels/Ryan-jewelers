@@ -486,7 +486,7 @@
 		visibility: visible;
 		opacity: 1;
 		pointer-events: auto;
-		transform: translate(-50%, 0);
+		transform: translateY(0);
 	}
 
 	.rj-menu-entry.is-open .rj-menu-caret {

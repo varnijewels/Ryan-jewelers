@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { setCartState, setUserState, setWishlistState } from '$lib/core/stores/index.js'
+	import { getUserState } from '$lib/core/stores/index.js'
 	import { page } from '$app/state'
 	import Footer from '$lib/components/common/footer.svelte'
 	import Nav from '$lib/components/nav/nav.svelte'
@@ -20,9 +20,7 @@
 	const isRyansJewels = $derived(page.data?.theme?.name === 'ryans-jewels')
 
   const wishlistPlugin = $derived(page.data?.store?.plugins?.isWishlist)
-	setWishlistState()
-	setCartState()
-	const userState = setUserState()
+	const userState = getUserState()
 
 	onMount(async () => {
 		await userState.hasLoaded.catch(() => undefined)

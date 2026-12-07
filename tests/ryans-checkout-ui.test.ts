@@ -4,7 +4,7 @@ import { fromStore, writable } from 'svelte/store'
 // JSDOM lacks Web Animations; the slide is verified in the browser.
 vi.mock('svelte/transition', async (original) => ({ ...await original<typeof import('svelte/transition')>(), fly: () => ({ duration: 0 }) }))
 const mocks = vi.hoisted(() => ({ goto: vi.fn().mockResolvedValue(undefined), auth: vi.fn(), cart: { cart: { id: 'c1', qty: 1, subtotal: 125, total: 125, lineItems: [{ id: 'l1', productId: 'p1', variantId: 'v1', slug: 'ring', title: 'Oval halo ring', thumbnail: '/ring.webp', qty: 1, price: 125 }] }, hasLoaded: Promise.resolve(), isUpdatingCart: false, updatingItem: {}, isOpen: true, update: vi.fn(), remove: vi.fn(), addOrUpdate: vi.fn() } }))
-vi.mock('$app/state', () => ({ page: { data: { store: { currency: { code: 'USD' }, plugins: { isGuestCheckout: { active: true } }, country: { code: 'US' } } }, url: new URL('http://localhost:3000/checkout/cart') } }))
+vi.mock('$app/state', () => ({ page: { data: { store: { currency: { code: 'USD' }, plugins: { isGuestCheckout: { active: true } }, country: { code: 'US' } }, checkoutCountries: [{value:'US',name:'United States'}, {value:'IN',name:'India'}, {value:'GB',name:'United Kingdom'}, {value:'AE',name:'United Arab Emirates'}] }, url: new URL('http://localhost:3000/checkout/cart') } }))
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }))
 vi.mock('$lib/core/stores/index.js', () => ({ getCartState: () => mocks.cart, getUserState: () => ({ user: null, hasLoaded: Promise.resolve() }), getWishlistState: () => ({ isWishlisted: {}, count: 0 }) }))
 vi.mock('$lib/core/utils/index.js', () => ({ formatPrice: (v: number) => '$' + v.toFixed(2), fireGTagEvent: vi.fn() }))
@@ -23,6 +23,7 @@ const metalGroups = [
 ]
 beforeEach(() => {
  vi.clearAllMocks()
+ HTMLElement.prototype.scrollIntoView = vi.fn()
  mocks.cart.addOrUpdate.mockReset()
  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
   const group = url.includes('rose-ring') ? metalGroups[1] : metalGroups[0]
@@ -116,6 +117,38 @@ describe('Checkout customer interactions', () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Remove Oval halo ring' }))
   expect(await screen.findByRole('heading', { name: 'Your cart is empty' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+ })
+ it('reuses an account address and its phone on a later checkout, keeping the saved id', async () => {
+  const saved = { id: 'saved-address', firstName: 'Saved', lastName: 'Customer', phone: '+12025550123', address_1: '123 Saved Street', address_2: 'Suite 2', city: 'Salisbury', state: 'MD', zip: '21801', countryCode: 'US' }
+  const cart: any = { ...mocks.cart, cart: { ...mocks.cart.cart }, updateEmail: vi.fn(), updateShippingAddress: vi.fn() }
+  cart.updateEmail.mockImplementation(async (contact: any) => Object.assign(cart.cart, contact))
+  cart.updateShippingAddress.mockImplementation(async (value: any) => Object.assign(cart.cart, value, { shippingAddressId: value.shippingAddress.id }))
+  render(Address, { cartState: cart, addressModule: { userState: { user: { id: 'customer-1', email: 'customer@example.com', isEmailVerified: true }, hasLoaded: Promise.resolve() }, addresses: [saved] } })
+  await fireEvent.change(await screen.findByLabelText('Use a saved address'), { target: { value: saved.id } })
+  expect(screen.getByLabelText('Street address')).toHaveValue(saved.address_1)
+  expect(screen.getByLabelText('State / province')).toHaveValue('MD')
+  expect(screen.getByLabelText('Phone number (optional)')).toHaveValue(saved.phone)
+  await fireEvent.submit(screen.getByRole('button', { name: 'Continue to payment' }).closest('form')!)
+  await waitFor(() => expect(mocks.goto).toHaveBeenCalledWith('/checkout/payment'))
+  expect(cart.updateShippingAddress).toHaveBeenCalledWith(expect.objectContaining({ shippingAddress: expect.objectContaining(saved) }))
+ })
+ it('offers worldwide countries for both addresses and saves the selected country', async () => {
+  const cart: any = { ...mocks.cart, cart: { ...mocks.cart.cart }, updateEmail: vi.fn(), updateShippingAddress: vi.fn() }
+  cart.updateEmail.mockImplementation(async (contact: any) => Object.assign(cart.cart, contact))
+  cart.updateShippingAddress.mockImplementation(async (value: any) => Object.assign(cart.cart, value, { shippingAddressId: 'address1' }))
+  render(Address, { cartState: cart, addressModule: { userState: { user: null, hasLoaded: Promise.resolve() }, addresses: [] } })
+  const country = await screen.findByLabelText('Country')
+  await fireEvent.keyDown(country, {key:'ArrowDown'})
+  expect(await screen.findByRole('listbox')).toHaveAttribute('data-side', 'bottom')
+  expect(screen.getByRole('option', {name:'India'})).toBeInTheDocument()
+  expect(screen.getByRole('option', {name:'United Arab Emirates'})).toBeInTheDocument()
+  await fireEvent.pointerUp(screen.getByRole('option', {name:'India'}), {pointerType:'touch'})
+  await waitFor(() => expect(country).toHaveTextContent('India'))
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  for (const [label, value] of [['Email address','guest@example.com'],['First name','Test'],['Last name','Customer'],['Street address','123 Test Street'],['City','Surat'],['State / province','Gujarat'],['ZIP / postal code','395010']]) await fireEvent.input(screen.getByLabelText(new RegExp('^' + label)), { target: { value } })
+  await fireEvent.submit(screen.getByRole('button', { name: 'Continue to payment' }).closest('form')!)
+  await waitFor(() => expect(mocks.goto).toHaveBeenCalledWith('/checkout/payment'))
+  expect(cart.updateShippingAddress).toHaveBeenCalledWith(expect.objectContaining({shippingAddress:expect.objectContaining({countryCode:'IN',id:'new'})}))
  })
  it('saves guest delivery details before moving to payment', async () => {
   const cart: any = { ...mocks.cart, cart: { ...mocks.cart.cart }, updateEmail: vi.fn(), updateShippingAddress: vi.fn() }

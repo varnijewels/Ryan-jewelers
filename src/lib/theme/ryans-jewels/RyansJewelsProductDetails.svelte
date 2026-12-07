@@ -13,7 +13,7 @@
 	import RjCarousel from './RjCarousel.svelte'
 	import RjProductCard from './RjProductCard.svelte'
 	import { productRating, withoutDemoProducts } from './product-filters.js'
-	import type { Component } from 'svelte'
+	import type { Component, Snippet } from 'svelte'
 	import { instagramStrip } from './footer-content.js'
 	import { ryansSeoText } from './seo.js'
 	import RjWideBanner from './RjWideBanner.svelte'
@@ -24,14 +24,15 @@
 	import { setWishlistSaved } from './wishlist-flow.js'
 	let addingToCart = $state(false)
 	let buyingNow = $state(false)
-	import { caratSizeChoices, adjacentProductImage, variationControls, nonVariationAttributes, diamondImageForShape, discountPercent, groupedProductForAttribute, groupedProductForSelections, groupedValuesForAttribute, metalColorImage, metalColorTone, productAttributeValue, productDetailParagraphs, productImages, toggleStoredId, variantForOption, variantForSelections } from './product-details.logic.js'
+	import { ringStyleControl, ringStyleImage, caratSizeChoices, adjacentProductImage, variationControls, nonVariationAttributes, diamondImageForShape, discountPercent, groupedProductForAttribute, groupedProductForSelections, groupedValuesForAttribute, metalColorImage, metalColorTone, productAttributeValue, productDetailParagraphs, productImages, toggleStoredId, variantForOption, variantForSelections } from './product-details.logic.js'
 
-	const COMPARE_STORAGE_KEY = 'ryans-jewels-compare-products'
-	const productState = useProductState()
+	let { demo = null }: { demo?: { state: any; onWishlist: (key: string) => void; onCheckout: () => void; outOfStock: boolean; relatedProducts: any[]; selectOption: (id: string, value: string) => any; shapeImage: (value: string) => string; styleImage: (value: string) => string; delivery: Snippet; availability: Snippet; extras: Snippet } | null } = $props()
+	const COMPARE_STORAGE_KEY = demo ? 'ryans-jewels-demo-compare-products' : 'ryans-jewels-compare-products'
+	const productState = demo?.state || useProductState()
 	const data = $derived(page.data)
 	let selectedProduct = $state<any>(null)
 	let pageProductSlug = $state('')
-	const product = $derived(selectedProduct || data?.product || {})
+	const product = $derived(selectedProduct || demo?.state.product || data?.product || {})
 	const variants = $derived(product?.variants || [])
 	const currency = $derived(data?.store?.currency?.code || 'USD')
 	let selectedVariant = $state<any>(null)
@@ -92,8 +93,8 @@
 	const displayedTestimonials = $derived(testimonials.slice(0, 10))
 	const rating = $derived(productRating(product))
 	const reviewCount = $derived(Number(product?.reviewCount ?? product?.ratingCount ?? ratings.length) || ratings.length)
-	const inStock = $derived(!product?.manageInventory || Number(selectedVariant?.stock ?? product?.stock ?? 0) > 0)
-	const attributes = $derived(Array.isArray(product?.attributes) ? product.attributes : [])
+	const inStock = $derived(!demo?.outOfStock && (!product?.manageInventory || Number(selectedVariant?.stock ?? product?.stock ?? 0) > 0))
+	const attributes = $derived(demo && selectedVariant?.attributes ? selectedVariant.attributes : Array.isArray(product?.attributes) ? product.attributes : [])
 	const productDescription = $derived(ryansSeoText(product?.description))
 	const detailParagraphs = $derived(productDetailParagraphs(productDescription, product?.subtitle))
 	const metalType = $derived(productAttributeValue(attributes, /metal\s*type/i))
@@ -120,6 +121,8 @@
 	const productOptions = $derived(Array.isArray(product?.options) ? product.options : productState.productOptions || [])
 	const optionCards = $derived(variationControls(product))
 	const otherAttributes = $derived(nonVariationAttributes(product))
+	const catalogRingStyles = $derived(ringStyleControl(product))
+	const selectedRingStyle = $derived(catalogRingStyles ? selectedValue(catalogRingStyles) || catalogRingStyles.values[0]?.value || '' : '')
 	const stoneControl = $derived(optionCards.find((option) => /(stone|diamond)\s*type|type.*(stone|diamond)/i.test(option.title.replaceAll('_', ' '))))
 	const shapeControl = $derived(optionCards.find((option) => /(stone|diamond).*shape|shape.*(stone|diamond)|diamond\s*cut/i.test(option.title.replaceAll('_', ' '))))
 	let Social = $state<Component | null>(null)
@@ -172,6 +175,7 @@
 	}
 
 	async function selectOption(option: any, value: string) {
+		if (demo) { selectedVariant = demo.selectOption(option.id, value); activeImage = productImages(product, selectedVariant)[0] || ''; return }
 		if (option.grouped) {
 			const target = groupedProductForAttribute(groupedProducts, currentGroupedProduct, option.title, value)
 				|| groupedProducts.find((item: any) => item[option.title] === value)
@@ -187,6 +191,7 @@
 		activeImage = productImages(product, nextVariant)[0] || ''
 		const url = new URL(page.url)
 		url.searchParams.set('variant_id', nextVariant.id)
+		if (demo) return
 		await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
 	}
 
@@ -225,6 +230,7 @@
 			if (!added) return toast.error('Unable to add this item. Please try again.')
 			if (checkout) {
 				cartState.isOpen = false
+				if (demo) { demo.onCheckout(); return }
 				try { await goto('/checkout/address') }
 				catch { toast.error('Unable to start checkout. Please try again.') }
 			}
@@ -233,6 +239,7 @@
 	}
 
 	async function toggleWishlist() {
+		if (demo) { demo.onWishlist(wishlistKey); return }
 		const user = productState.userState?.user
 		if (!user?.userId && !user?.id) {
 			productState.showLoginModal = true
@@ -340,6 +347,7 @@
 		} catch {
 			localStorage.removeItem(COMPARE_STORAGE_KEY)
 		}
+		if (demo) { relatedProducts = demo.relatedProducts; return }
 		if (!product?.categoryId) return
 		relatedLoading = true
 		try {
@@ -352,7 +360,7 @@
 </script>
 
 {#if viewerIndex !== null}<RjImageViewer {images} initialIndex={viewerIndex} title={product.title} onclose={() => viewerIndex = null} />{/if}
-<div class="rj-pdp rj-editorial-products">
+<div class="rj-pdp rj-editorial-products" class:rj-product-demo={Boolean(demo)}>
 	<nav class="rj-breadcrumb" aria-label="Breadcrumb">
 		<a href="/">Home</a><span>/</span>
 		{#each (product?.categoryHierarchy || []).filter((item: any) => item.name !== product.title && item.slug !== product.slug) as item}
@@ -392,6 +400,8 @@
 				{#if priceGapPercent}<span>({priceGapPercent}% Off Making Charge)</span>{/if}
 			</div>
 
+			{#if demo}<output class="demo-selection" aria-label="Selected configuration" aria-live="polite">{selectedVariant?.title || variants[0]?.title}</output>{/if}
+
 			{#if reviewCount > 0}<div class="rj-product-meta">
 				<div class="rj-meta-summary">
 					{#if reviewCount > 0}<span class="rj-stars"><img src="/ryans-jewels/product/star.svg" alt="" /><img src="/ryans-jewels/product/star.svg" alt="" />{rating.toFixed(1)}</span>{/if}
@@ -403,20 +413,33 @@
 				{/if}
 			</div>{/if}
 
+			{#if !demo && catalogRingStyles}
+				<fieldset class="rj-ring-style-control" aria-label="Ring style">
+					<legend>Style: <output aria-label="Selected ring style" aria-live="polite">{selectedRingStyle}</output></legend>
+					<div>
+						{#each catalogRingStyles.values as style}
+							<button type="button" class:selected={selectedRingStyle === style.value} aria-label={style.value} title={style.value} aria-pressed={selectedRingStyle === style.value} disabled={catalogRingStyles.readonly || changingVariation || addingToCart} onclick={() => selectOption(catalogRingStyles, style.value)}>
+								<img src={ringStyleImage(style.value)} alt="" width="30" height="30" />
+							</button>
+						{/each}
+					</div>
+				</fieldset>
+			{/if}
+
 			{#if optionCards.length || stoneShapeValues.length || stoneTypeValues.length}
 				<div class="rj-variation-controls" aria-label="Product variations" aria-busy={changingVariation}>
 					{#if shapeControl?.values.length || stoneShapeValues.length || optionCards.some(option => caratSizeChoices(option).length)}<h2 class="rj-mobile-preview-title">{optionCards.some(option => caratSizeChoices(option).length) ? 'View diamond shape & carat size' : 'View diamond shape'}</h2>{/if}
-					{#each optionCards.filter((option) => option !== shapeControl && option !== stoneControl).sort((a, b) => Number(/ring\s*size|^size$/i.test(a.title.replaceAll('_', ' '))) - Number(/ring\s*size|^size$/i.test(b.title.replaceAll('_', ' ')))) as option}
+					{#each optionCards.filter((option) => option !== shapeControl && option !== stoneControl && (demo || !catalogRingStyles || option.id !== catalogRingStyles.id)).sort((a, b) => Number(/ring\s*size|^size$/i.test(a.title.replaceAll('_', ' '))) - Number(/ring\s*size|^size$/i.test(b.title.replaceAll('_', ' ')))) as option}
 						{@const caratChoices = caratSizeChoices(option)}
-						<fieldset class:is-carat={caratChoices.length > 0} class:is-metal={/metal[\s_]*(color|type)/i.test(option.title)}>
-							<legend>{caratChoices.length ? 'Carat size' : option.title.replaceAll('_', ' ')}<span>{selectedValue(option)}</span></legend>
+						<fieldset class:is-carat={caratChoices.length > 0} class:demo-style-options={Boolean(demo && option.title === 'Ring Style')} class:is-metal={/metal[\s_]*(color|type)/i.test(option.title)}>
+							<legend>{caratChoices.length ? 'Carat size' : option.title.replaceAll('_', ' ')}<span>{#if demo && caratChoices.length}<output aria-label="Selected carat size" aria-live="polite">{selectedValue(option)}</output>{:else}{selectedValue(option)}{/if}</span></legend>
 							<div class="rj-variation-values">
 								{#if caratChoices.length}
-									<div class="rj-carat-scale"><span>{caratChoices[0].value}</span>
-										<Slider.Root type="single" class="rj-carat-slider" min={0} max={caratChoices.length - 1} step={1} value={Math.max(0, caratChoices.findIndex((choice) => choice.value === selectedValue(option)))} disabled={changingVariation || addingToCart} onValueCommit={index => selectOption(option, caratChoices[index].value)}>
+									<div class="rj-carat-scale"><span>{demo ? '1/2 Carat' : caratChoices[0].value}</span>
+										<Slider.Root type="single" class="rj-carat-slider" min={0} max={caratChoices.length - 1} step={1} value={Math.max(0, caratChoices.findIndex((choice) => choice.value === selectedValue(option)))} disabled={changingVariation || addingToCart} onValueChange={index => { if (demo) selectOption(option, caratChoices[index].value) }} onValueCommit={index => { if (!demo) selectOption(option, caratChoices[index].value) }}>
 											<span class="rj-carat-track" style:--carat-steps={caratChoices.length - 1}></span><Slider.Thumb index={0} class="rj-carat-thumb" aria-label="Carat size" aria-valuetext={selectedValue(option)}><span>{caratChoices.find(choice => choice.value === selectedValue(option))?.carats || caratChoices[0].carats}</span></Slider.Thumb>
 										</Slider.Root>
-										<span>{caratChoices[caratChoices.length - 1].value}</span>
+										<span>{demo ? '5 Carat' : caratChoices[caratChoices.length - 1].value}</span>
 									</div>
 								{:else if /ring\s*size|^size$/i.test(option.title.replaceAll('_', ' '))}
 									<select aria-label="Select {option.title.replaceAll('_', ' ')}" value={selectedValue(option)} disabled={changingVariation || option.values.length < 2} onchange={event => selectOption(option, event.currentTarget.value)}>
@@ -425,8 +448,8 @@
 								{:else}
 								{#each option.values as value}
 									<button type="button" class:selected={selectedValue(option) === value.value} class:metal-stamp={/metal[\s_]*stamp|purity|karat/i.test(option.title)} aria-pressed={selectedValue(option) === value.value} disabled={changingVariation || option.values.length < 2} onclick={() => selectOption(option, value.value)}>
-										{#if /(?:white|yellow|rose)\s*gold/i.test(String(value.value))}<span class="metal-swatch" data-metal={metalColorTone(value.value)} aria-hidden="true"></span>{/if}
-										{value.value}
+										{#if /(?:white|yellow|rose)\s*gold/i.test(String(value.value)) || (demo && option.id === 'metal')}<span class="metal-swatch" data-metal={metalColorTone(value.value)} aria-hidden="true"></span>{/if}
+										{#if demo && option.title === 'Ring Style'}<img class="demo-style-image" src={demo.styleImage(value.value)} alt="" width="64" height="56" />{/if}{value.value}
 									</button>
 								{/each}
 								{/if}
@@ -439,7 +462,7 @@
 							<div class="rj-variation-values rj-diamond-shapes">
 								{#each shapeControl ? shapeControl.values.map((item) => item.value) : stoneShapeValues as value}
 									<button type="button" aria-label={value} class:selected={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} aria-pressed={(shapeControl ? selectedValue(shapeControl) : stoneShape) === value} disabled={changingVariation} onclick={() => shapeControl ? selectOption(shapeControl, value) : applyCustomization({ ...customizationInitial, cut: value })}>
-										{#if diamondImageForShape(value)}<img src={diamondImageForShape(value)} alt="" />{/if}<span>{value}</span>
+										{#if demo || diamondImageForShape(value)}<img src={demo ? demo.shapeImage(value) : diamondImageForShape(value)} alt="" />{/if}<span>{value}</span>
 									</button>
 								{/each}
 							</div>
@@ -476,13 +499,13 @@
 			<div class="rj-restored-services">
 				<details>
 					<summary>Delivery Options</summary>
-					{#if productState.wareHousePluginEnabled && productState.isIndianPincodesPluginEnabled}
+					{#if demo}{@render demo.delivery()}{:else if productState.wareHousePluginEnabled && productState.isIndianPincodesPluginEnabled}
 						<PincodeCheck />
 					{:else}<p>Contact us to confirm delivery to your location.</p><a href="/contact-us">Check delivery options</a>{/if}
 				</details>
 				<details>
 					<summary>Store Availability</summary>
-					{#if productState.wareHousePluginEnabled && productState.warehouses?.length > 0}<StoreCheck />
+					{#if demo}{@render demo.availability()}{:else if productState.wareHousePluginEnabled && productState.warehouses?.length > 0}<StoreCheck />
 					{:else}<p>Contact our team to confirm store stock and pickup options.</p><a href="/contact-us">Enquire about availability</a>{/if}
 				</details>
 				<details>
@@ -491,6 +514,7 @@
 						<div>{@html productState.returnPlugin.html}</div>
 					{:else}<p>Please confirm this product's return and exchange eligibility with our team.</p><a href="/contact-us">Ask about returns</a>{/if}
 				</details>
+				{#if demo}{@render demo.extras()}{/if}
 			</div>
 
 			<div class="rj-service-row">
@@ -526,6 +550,10 @@
 						<h2>Specifications</h2>
 						<dl>{#each otherAttributes as attribute}<div><dt>{String(attribute.name || attribute.title).replaceAll('_', ' ')}</dt><dd>{attribute.value}</dd></div>{/each}</dl>
 					</div>
+				{/if}
+				{#if demo}
+					{@const styleOption = optionCards.find(option => option.title === 'Ring Style')}
+					{#if styleOption}<section class="demo-ring-styles" aria-label="Ring styles"><h2>Ring styles</h2><p>Selected style: {selectedValue(styleOption)}</p><div>{#each styleOption.values as value}<button type="button" aria-pressed={selectedValue(styleOption) === value.value} onclick={() => selectOption(styleOption, value.value)}><img src={demo.styleImage(value.value)} alt="" width="64" height="56" loading="lazy" /><span>{value.value}</span></button>{/each}</div></section>{/if}
 				{/if}
 				<div class="rj-detail-description">
 					<h2>About this piece</h2>
@@ -590,7 +618,7 @@
 			{:else}
 				<button class="rj-related-arrow is-prev" type="button" onclick={() => scrollRelated(-1)} aria-label="Previous products">‹</button>
 				<RjCarousel label="You May Also Like">
-					{#each relatedProducts as item, index (item.id)}<div class="rj-related-item" class:rj-mobile-extra={index > 3}><RjProductCard product={item} size="listing" /></div>{/each}
+					{#each relatedProducts as item, index (item.id)}<div class="rj-related-item" class:rj-mobile-extra={index > 3}>{#if demo}<a class="rj-demo-related" href={item.href} data-sveltekit-reload><img src={item.thumbnail} alt={item.title} loading="lazy" /><strong>{item.title}</strong><span>{formatPrice(item.price, currency)}</span></a>{:else}<RjProductCard product={item} size="listing" />{/if}</div>{/each}
 				</RjCarousel>
 				<button class="rj-related-arrow is-next" type="button" onclick={() => scrollRelated(1)} aria-label="Next products">›</button>
 			{/if}
@@ -605,7 +633,7 @@
 				<div class="rj-related-head"><i></i><div><h2>Dazzling &amp; Stylish...</h2><p>Explore our most loved pieces, handpicked for you.</p></div><i></i></div>
 				<button class="rj-related-arrow is-prev" type="button" onclick={() => scrollRelated(-1, '#rj-dazzling')} aria-label="Previous dazzling products">‹</button>
 				<RjCarousel label="Dazzling and Stylish">
-					{#each dazzlingProducts as item (item.id)}<div class="rj-related-item"><RjProductCard product={item} size="listing" /></div>{/each}
+					{#each dazzlingProducts as item (item.id)}<div class="rj-related-item">{#if demo}<a class="rj-demo-related" href={item.href} data-sveltekit-reload><img src={item.thumbnail} alt={item.title} loading="lazy" /><strong>{item.title}</strong><span>{formatPrice(item.price, currency)}</span></a>{:else}<RjProductCard product={item} size="listing" />{/if}</div>{/each}
 				</RjCarousel>
 				<button class="rj-related-arrow is-next" type="button" onclick={() => scrollRelated(1, '#rj-dazzling')} aria-label="Next dazzling products">›</button>
 			</section>
@@ -671,6 +699,10 @@
 <LoginModal bind:show={productState.showLoginModal} />
 
 <style>
+	.rj-demo-related { display: grid; gap: 12px; color: #404040; text-decoration: none; }
+	.rj-demo-related img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #faf9f5; border-radius: 8px; }
+	.rj-demo-related strong { font-size: 14px; font-weight: 400; }
+	.rj-demo-related span { font-size: 13px; }
 	.rj-restored-services { display: grid; gap: 0; margin-top: 0; border-top: 1px solid #e4e5de; }
 	.rj-restored-services details { border-bottom: 1px solid #e4e5de; padding-bottom: 14px; }
 	.rj-restored-services details:not([open]) { padding-bottom: 0; }
@@ -1211,4 +1243,31 @@
 		.rj-gallery-pages button.active { border-bottom-color: var(--rj-gold, #cca646); } .rj-gallery-pages button img { display: block; width: 56px; height: 56px; object-fit: contain; background: #f5f5f2; }
 		.rj-gallery-pages span { display: none; }
 	}
+
+	.rj-pdp.rj-product-demo .rj-carat-track { height: 4px; background: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--carat-steps) - 1px), #fff calc(100% / var(--carat-steps) - 1px), #fff calc(100% / var(--carat-steps))), var(--rj-gold, #957025) !important; }
+	.rj-pdp.rj-product-demo :global(.rj-carat-thumb) { width: 20px !important; height: 20px !important; background: var(--rj-gold, #957025) !important; border: 1px solid #f5ead0 !important; box-shadow: none !important; }
+	.rj-pdp.rj-product-demo :global(.rj-carat-thumb > span) { display: none; }
+	.rj-ring-style-control { min-width: 0; margin: 0; padding: 0; border: 0; }
+	.rj-ring-style-control legend { margin-bottom: 8px; padding: 0; color: #303030; font-size: 14px; line-height: 20px; }
+	.rj-ring-style-control output { margin-left: 5px; font-weight: 400; }
+	.rj-ring-style-control > div { display: flex; flex-wrap: wrap; gap: 6px; }
+	.rj-ring-style-control button { position: relative; display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; padding: 2px; border: 1px solid transparent; border-radius: 50%; background: #fff; cursor: pointer; }
+	.rj-ring-style-control button::after { position: absolute; inset: -4px; content: ''; }
+	.rj-ring-style-control button.selected { border-color: #ae9452; }
+	.rj-ring-style-control button:hover { background: #faf8ef; }
+	.rj-ring-style-control button:disabled { cursor: default; opacity: 1; }
+	.rj-ring-style-control img { display: block; width: 30px; height: 30px; object-fit: contain; }
+	.demo-selection { display: block; padding: 12px 14px; border-left: 2px solid var(--rj-gold, #957025); background: #faf7ef; color: #6f5729; font-size: 12px; line-height: 1.8; }
+	.rj-product-demo .demo-style-options .rj-variation-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+	.rj-product-demo .demo-style-options button { min-height: 102px; flex-direction: column; justify-content: center; gap: 8px; padding: 10px 6px; font-size: 11px; }
+	.demo-style-image, .demo-ring-styles img { display: block; width: 64px; height: 56px; border-radius: 4px; object-fit: contain; mix-blend-mode: multiply; }
+	.rj-product-demo .demo-ring-styles button { display: flex; min-width: 96px; flex-direction: column; align-items: center; gap: 8px; padding: 10px; }
+	.rj-pdp.rj-product-demo :global(.rj-carat-thumb) { margin-top: -10px; }
+	.demo-ring-styles { margin-top: 28px; padding: 24px 0; border-top: 1px solid #e5dfd4; }
+	.demo-ring-styles h2 { margin: 0 0 10px; font: 400 25px/1.3 'Inria Serif', serif; }
+	.demo-ring-styles p { margin: 0 0 16px; color: #6d6b66; font-size: 13px; }
+	.demo-ring-styles > div { display: flex; flex-wrap: wrap; gap: 10px; }
+	.demo-ring-styles button { padding: 10px 18px; border: 1px solid #dedbd5; border-radius: 5px; background: #fff; color: #404040; font: inherit; font-size: 12px; cursor: pointer; }
+	.demo-ring-styles button[aria-pressed='true'] { border-color: var(--rj-gold, #957025); background: #fcf8ed; }
+
 </style>

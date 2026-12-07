@@ -1,12 +1,18 @@
 <script lang="ts">
+	import { untrack } from 'svelte'
 	import { navigating } from '$app/state'
+	import { invalidateAll } from '$app/navigation'
 	import { ArrowUpRight, Package, Search, Truck } from '@lucide/svelte'
 	import RyansJewelsAccountSidebar from './RyansJewelsAccountSidebar.svelte'
 	import { productReviewHref } from './commerce-flow.js'
+	import { orderShipments } from './shipment-tracking.js'
 
 	let { data }: { data: any } = $props()
+	let lookup = $state(untrack(() => data.lookup || 'order'))
+	$effect(() => { lookup = data.lookup || 'order' })
+	let refreshing = $state(false), refreshError = $state('')
 	const pending = $derived(navigating.to?.url.pathname === '/order-tracking')
-	const signInHref = $derived('/?'+new URLSearchParams({ show_auth: 'true', login: 'true', redirect: '/order-tracking' + (data.orderNumber ? '?order=' + encodeURIComponent(data.orderNumber) : '') }))
+	const signInHref = $derived('/?'+new URLSearchParams({ show_auth: 'true', login: 'true', redirect: '/order-tracking' + (data.trackingNumber ? '?tracking=' + encodeURIComponent(data.trackingNumber) : data.orderNumber ? '?order=' + encodeURIComponent(data.orderNumber) : '') }))
 
 	function titleCase(value = '') {
 		return String(value).replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())
@@ -16,9 +22,17 @@
 		const parsed = new Date(value)
 		return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 	}
-	function shipment(order: any) {
-		const fulfillments = [...(order.fulfillments || []), ...(order.fulfillment ? [order.fulfillment] : [])]
-		return fulfillments.find(entry => entry.trackingNumber) || fulfillments[0] || {}
+	function checkedTime(value: any) {
+		const parsed = new Date(value)
+		return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+	}
+	async function refreshTracking() {
+		if (refreshing) return
+		refreshing = true
+		refreshError = ''
+		try { await invalidateAll() }
+		catch { refreshError = 'Unable to refresh tracking. Please try again.' }
+		finally { refreshing = false }
 	}
 </script>
 
@@ -29,11 +43,12 @@
 	<main aria-labelledby="tracking-title">
 		<header class="page-heading"><p class="eyebrow">Your Ryan Jewelers order</p><h1 id="tracking-title">Follow your piece.</h1><p>From our hands to yours. Check the latest updates on your order.</p></header>
 		<section class="lookup" aria-labelledby="lookup-title">
-			<div class="lookup-heading"><Package size={24} strokeWidth={1.2} aria-hidden="true" /><div><h2 id="lookup-title">Track your order</h2><p>{data.mode === 'account' ? 'Enter the order number shown in your order history.' : 'Use the numeric tracking code and checkout email from your order confirmation.'}</p></div></div>
+			<div class="lookup-heading"><Package size={24} strokeWidth={1.2} aria-hidden="true" /><div><h2 id="lookup-title">Track your order</h2><p>{data.mode === 'account' ? 'Search your orders by order number or courier tracking number.' : 'Use the numeric tracking code and checkout email from your order confirmation.'}</p></div></div>
 			<form action="/order-tracking" method="GET" aria-busy={pending}>
 				<div class="fields">
 					{#if data.mode === 'account'}
-						<label>Order number<input name="order" value={data.orderNumber} maxlength="100" required autocomplete="off" placeholder="Your order number" /></label>
+						<label>Search by<select bind:value={lookup}><option value="order">Order number</option><option value="tracking">Courier tracking number / AWB</option></select></label>
+						<label>{lookup === 'tracking' ? 'Courier tracking number / AWB' : 'Order number'}<input name={lookup === 'tracking' ? 'tracking' : 'order'} value={lookup === 'tracking' ? data.trackingNumber || '' : data.orderNumber} maxlength="100" required autocomplete="off" placeholder={lookup === 'tracking' ? 'Tracking number from your shipment email' : 'Your order number'} /></label>
 					{:else}
 						<label>Tracking code / OTP<input name="otp" value={data.otp} inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required autocomplete="off" placeholder="Code from your confirmation" /></label>
 						<label>Checkout email<input name="email" type="email" value={data.email} maxlength="254" required autocomplete="email" placeholder="you@example.com" /></label>
@@ -46,17 +61,24 @@
 		{#if pending}<p class="message" role="status">Finding your order…</p>
 		{:else if data.message}<div class="message" role="alert"><p>{data.message}</p>{#if data.signInRequired}<a href={signInHref}>Sign in to your account <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}</div>{/if}
 
+		{#if data.orders.length}
+			<div class="refresh-controls"><button type="button" class="refresh" onclick={refreshTracking} disabled={refreshing || pending}>{refreshing ? 'Refreshing…' : 'Refresh status'}</button><p>Refresh to check the latest available delivery updates.</p></div>
+		{/if}
+		{#if refreshError}<p class="message" role="alert">{refreshError}</p>{/if}
 		{#if !pending}
 			{#each data.orders as order, index (order.id || order.orderNo || index)}
-				{@const fulfillment = shipment(order)}
-				{@const trackingNumber = fulfillment.trackingNumber || order.trackingNumber}
-				{@const estimate = order.estimatedDeliveryDate || order.deliveryDate || fulfillment.estimatedDeliveryDate}
-				{@const events = Array.isArray(order.tracking) ? order.tracking : Array.isArray(order.timeline) ? order.timeline : []}
+				{@const shipments = order.deliveryShipments || orderShipments(order)}
 				<section class="order" aria-label={'Tracking for order ' + (order.orderNo || order.parentOrderNo || order.id)}>
 					<header class="order-heading"><div><p class="eyebrow">Order {order.orderNo || order.parentOrderNo || order.id}</p><h2>{titleCase(order.status || 'Status unavailable')}</h2>{#if date(order.createdAt)}<p>Placed {date(order.createdAt)}</p>{/if}</div><Truck size={32} strokeWidth={1} aria-hidden="true" /></header>
-					<div class="shipment"><div><span>Tracking number</span><strong>{trackingNumber || 'Not assigned yet'}</strong></div><div><span>Carrier</span><strong>{fulfillment.courierName || fulfillment.shippingProvider || 'Awaiting shipment details'}</strong></div><div><span>Estimated delivery</span><strong>{date(estimate) || 'We’ll update you when available'}</strong></div></div>
+					{#each shipments as shipment, packageIndex (shipment.key)}
+						<section class="package" aria-label={'Package ' + (packageIndex + 1)}>
+							<header><div><p class="eyebrow">{shipments.length > 1 ? 'Package ' + (packageIndex + 1) : 'Delivery status'}</p><h3>{titleCase(shipment.status || 'Awaiting carrier updates')}</h3></div>{#if shipment.trackingUrl}<a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Track with carrier <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}</header>
+							<div class="shipment"><div><span>Tracking number</span><strong>{shipment.trackingNumber || 'Not assigned yet'}</strong></div><div><span>Carrier</span><strong>{shipment.carrier || 'Awaiting shipment details'}</strong></div><div><span>Estimated delivery</span><strong>{date(shipment.estimatedDelivery) || 'We’ll update you when available'}</strong></div></div>
+							{#if shipment.connection === 'connected'}<p class="connection">Courier status checked {checkedTime(shipment.checkedAt)}</p>{:else if shipment.connection === 'waiting' && shipment.trackingNumber}<p class="connection">Waiting for the courier’s next update.</p>{:else if shipment.connection === 'unavailable' || shipment.connection === 'unconfigured'}<p class="connection" role="status">Live courier updates are currently unavailable. Your latest saved shipment details are shown.</p>{/if}
+							<div class="timeline"><h4>Delivery updates</h4>{#if shipment.events.length}<ol>{#each shipment.events as event, eventIndex (event.id || eventIndex)}<li><i aria-hidden="true"></i><div><strong>{titleCase(event.status || event.title || event.message || 'Order updated')}</strong>{#if date(event.createdAt || event.created_at || event.timestamp)}<time>{date(event.createdAt || event.created_at || event.timestamp)}</time>{/if}{#if event.location || event.comment}<p>{event.location || event.comment}</p>{/if}</div></li>{/each}</ol>{:else}<p>There are no delivery updates yet. Refresh to check for new updates.</p>{/if}</div>
+						</section>
+					{/each}
 					{#if order.lineItems?.length}<div class="items">{#each order.lineItems as item, itemIndex (item.id || itemIndex)}<div class="item">{#if item.thumbnail || item.img}<img src={item.thumbnail || item.img} alt="" width="64" height="64" />{/if}<div><strong>{item.title || item.name || 'Your jewellery'}</strong>{#if item.qty || item.quantity}<p>Quantity: {item.qty || item.quantity}</p>{/if}{#if String(order.status).toLowerCase() === 'delivered' && item.slug}<a href={productReviewHref(item)}>Write a review <ArrowUpRight size={12} aria-hidden="true" /></a>{/if}</div></div>{/each}</div>{/if}
-					<div class="timeline"><h3>Delivery updates</h3>{#if events.length}<ol>{#each events as event, eventIndex (event.id || eventIndex)}<li><i aria-hidden="true"></i><div><strong>{titleCase(event.status || event.title || event.message || 'Order updated')}</strong>{#if date(event.createdAt || event.created_at || event.timestamp)}<time>{date(event.createdAt || event.created_at || event.timestamp)}</time>{/if}{#if event.location || event.comment}<p>{event.location || event.comment}</p>{/if}</div></li>{/each}</ol>{:else}<p>There are no delivery updates yet. The latest order status is shown above.</p>{/if}</div>
 					<footer>{#if data.mode === 'account'}<a href={'/my/orders/' + encodeURIComponent(order.parentOrderNo || order.orderNo || order.id)}>View order details <ArrowUpRight size={14} aria-hidden="true" /></a>{/if}<a href="/contact-us">Need help with this order? <ArrowUpRight size={14} aria-hidden="true" /></a></footer>
 				</section>
 			{/each}
@@ -79,8 +101,8 @@
 	.lookup-heading > :global(svg) { flex-shrink: 0; color: #9b7835; }
 	.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px; }
 	label { display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
-	input { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #dedbd5; border-radius: 5px; background: #fff; font: inherit; font-size: 14px; }
-	input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #8b682c; outline-offset: 3px; }
+	input, select { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #dedbd5; border-radius: 5px; background: #fff; font: inherit; font-size: 14px; }
+	input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #8b682c; outline-offset: 3px; }
 	.lookup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; margin-top: 24px; }
 	button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 28px; border: 0; border-radius: 5px; background: #957025; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 	button:disabled { opacity: .6; cursor: wait; }
@@ -91,6 +113,12 @@
 	.order-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 24px; }
 	.order-heading h2 { margin-bottom: 8px; }
 	.order-heading :global(svg) { color: #8b682c; }
+	.refresh-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
+	.refresh { border: 1px solid #dedbd5; background: #fff; color: #404040; }
+	.package { padding-top: 22px; border-top: 1px solid #eee8df; }
+	.package + .package { margin-top: 24px; }
+	.package > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+	.package h3 { margin-bottom: 0; font-size: 20px; font-weight: 400; }
 	.shipment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 22px 0; border-block: 1px solid #eee8df; }
 	.shipment span { display: block; margin-bottom: 8px; color: #74746d; font-size: 11px; }
 	.shipment strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
@@ -98,8 +126,9 @@
 	.item { display: flex; align-items: center; gap: 16px; }
 	.item img { object-fit: contain; border-radius: 5px; background: #faf9f6; }
 	.item strong { font-size: 13px; font-weight: 500; }
+	.connection { margin-top: 16px; }
 	.timeline { margin-top: 28px; }
-	h3 { font-size: 14px; font-weight: 500; margin: 0 0 16px; }
+	h3, h4 { font-size: 14px; font-weight: 500; margin: 0 0 16px; }
 	ol { margin: 0; padding: 0; list-style: none; }
 	li { position: relative; display: flex; gap: 18px; padding-bottom: 24px; }
 	li:not(:last-child)::before { position: absolute; top: 12px; bottom: 0; left: 4px; border-left: 1px solid #e5dfd4; content: ''; }

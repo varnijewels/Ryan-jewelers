@@ -2,6 +2,7 @@
 	import { ArrowRight, ArrowUpRight, MapPin } from '@lucide/svelte'
 	import RjEnquiry from './RjEnquiry.svelte'
 	import RjSocialClip from './RjSocialClip.svelte'
+	import { diamondBuilderHref } from './mega-menu-data.js'
 	import { catalogNavigation } from './catalog-navigation.js'
 	import { ryanContact } from './contact-content.js'
 
@@ -35,11 +36,11 @@
 		<div class="design-grid">
 			<article class="design-card">
 				<a class="design-image" href="/ring-builder" aria-label="Explore the Ryan Ring Studio"><img src="/ryans-jewels/custom/loose-diamonds-scattered-v1.webp" alt="Loose diamonds scattered on a jeweler's sorting paper beside fine tweezers" width="1600" height="800" loading="lazy" /></a>
-				<div class="design-copy"><p class="eyebrow">The Ryan Ring Studio</p><h3>Start with a diamond.</h3><p>Choose the shape, setting and metal that feel right for you. Explore the options in our Ring Studio.</p><a class="text-link" href="/ring-builder">Build your ring <ArrowUpRight size={17} aria-hidden="true" /></a></div>
+				<div class="design-copy"><p class="eyebrow">The Ryan Ring Studio</p><h3>Start with a diamond.</h3><p>Choose the shape, setting and metal that feel right for you. Explore the options in our Ring Studio.</p><a class="text-link" href="/ring-builder">Build your ring <ArrowUpRight size={17} aria-hidden="true" /></a><nav class="diamond-origins" aria-label="Choose your diamond origin"><a href={diamondBuilderHref('lab-grown')}>Lab-grown diamond <ArrowUpRight size={14} aria-hidden="true" /></a><span aria-hidden="true"></span><a href={diamondBuilderHref('natural')}>Natural diamond <ArrowUpRight size={14} aria-hidden="true" /></a></nav></div>
 			</article>
 			<article class="design-card">
-				<a class="design-image personal-image" href="#rj-enq" aria-label="Discuss your own custom design"><img src="/ryans-jewels/home/campaign/oval-halo-hand-v1.webp" alt="Oval halo diamond ring worn on a hand resting on natural linen" width="1100" height="1375" loading="lazy" /></a>
-				<div class="design-copy"><p class="eyebrow">An idea, made personal</p><h3>Start with your story.</h3><p>A sketch, a favorite detail, a special occasion. Share your inspiration and explore the possibilities with us.</p><a class="text-link" href="#rj-enq">Create from scratch <ArrowUpRight size={17} aria-hidden="true" /></a></div>
+				<a class="design-image personal-image" href="/ring-builder" aria-label="Create your own ring in the Ring Studio"><img src="/ryans-jewels/home/campaign/oval-halo-hand-v1.webp" alt="Oval halo diamond ring worn on a hand resting on natural linen" width="1100" height="1375" loading="lazy" /></a>
+				<div class="design-copy"><p class="eyebrow">An idea, made personal</p><h3>Start with your story.</h3><p>A sketch, a favorite detail, a special occasion. Share your inspiration and explore the possibilities with us.</p><a class="text-link" href="/ring-builder">Create from scratch <ArrowUpRight size={17} aria-hidden="true" /></a></div>
 			</article>
 		</div>
 	</section>
@@ -70,6 +71,11 @@
 </div>
 
 <style>
+	.design-copy { pointer-events: none; }
+	.design-copy a { pointer-events: auto; }
+	.diamond-origins { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 22px; }
+	.diamond-origins a { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 9px; padding-block: 4px; border-bottom: 1px solid #a89a83; font-size: 12px; }
+	.diamond-origins > span { width: 1px; height: 16px; background: #d9ccba; }
 	.rj-custom { --custom-gutter: var(--rj-page-gutter, 80px); color: var(--rj-ink, #404040); background: white; }
 	.page-gutter { padding-inline: var(--custom-gutter); }
 	.custom-hero, .design-image, .inspiration-image { border-radius: 12px; }

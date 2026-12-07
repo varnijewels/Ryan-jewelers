@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleDot, ClipboardCheck, Download, Gem, Info, Minus, Palette, PencilLine, Plus, RotateCcw, Ruler } from '@lucide/svelte'
 	import { tick } from 'svelte'
+	import { page } from '$app/state'
 	import { Button } from '$lib/components/ui/button/index.js'
 	import Input from '$lib/components/ui/input/input.svelte'
 	import * as Dialog from '$lib/components/ui/dialog/index.js'
@@ -57,9 +58,10 @@
 	]
 	const metals = ['White gold', 'Yellow gold', 'Rose gold']
 	const sizes = Array.from({ length: 21 }, (_, index) => String(3 + index * 0.5))
-	const defaults = { style: 0, side: 0, crown: 0, shape: 'Round', carat: 2, metal: 'White gold', purity: '14K', size: '6', engraving: '' }
-	let selection = $state({ ...defaults })
-	let step = $state(0)
+	const defaults = { style: 0, side: 0, crown: 0, shape: 'Round', carat: 2, metal: 'White gold', purity: '14K', size: '6', engraving: '', origin: 'Lab grown' }
+	const initial = { ...defaults, origin: page.url.searchParams.get('origin') === 'natural' ? 'Natural' : 'Lab grown', shape: shapes.includes(page.url.searchParams.get('shape') || '') ? page.url.searchParams.get('shape')! : defaults.shape }
+	let selection = $state({ ...initial })
+	let step = $state(page.url.searchParams.get('step') === 'diamond' ? 1 : 0)
 	let zoom = $state(1)
 	let livePreview = $state(true)
 	let previewReset = $state(0)
@@ -74,13 +76,14 @@
 	const estimate = $derived(settingEstimate + carats[selection.carat].price)
 	const summary = $derived([
 		{ label: 'Setting', value: `${styles[selection.style].name} · ${sides[selection.side].name} · ${crowns[selection.crown].name}`, step: 0 },
-		{ label: 'Diamond', value: `${selection.shape} · ${carats[selection.carat].size} ct · Lab grown`, step: 1 },
+		{ label: 'Diamond', value: `${selection.shape} · ${carats[selection.carat].size} ct · ${selection.origin}`, step: 1 },
 		{ label: 'Metal', value: `${selection.purity} ${selection.metal.toLowerCase()}`, step: 2 },
 		{ label: 'Ring size', value: `US ${selection.size}`, step: 3 },
 		{ label: 'Engraving', value: selection.engraving || 'No engraving', step: 3 },
 	])
 	const stepDetails = $derived([styles[selection.style].name, `${selection.shape} · ${carats[selection.carat].size} ct`, `${selection.purity} ${selection.metal.toLowerCase()}`, `US ${selection.size}${selection.engraving ? ' · Engraved' : ''}`, 'Save your design'])
 	const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
+	const estimateLabel = $derived(selection.origin === 'Natural' ? 'Quote required' : money(estimate))
 	const shapeImage = (shape: string) => shape === 'Heart'
 		? '/ryans-jewels/product/customizer/heart.svg'
 		: `/ryans-jewels/diamonds/${shape.toLowerCase()}.jpg`
@@ -111,7 +114,7 @@
 				'',
 				...summary.map((item) => `${item.label}: ${item.value}`),
 				'',
-				`Illustrative estimate: ${money(estimate)}`,
+				`Illustrative estimate: ${estimateLabel}`,
 				'Final design, availability and price are confirmed by Ryan Jewelers.',
 			].join('\n')
 			const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
@@ -243,6 +246,7 @@
 						</div>
 					</fieldset>
 				{:else if step === 1}
+					<fieldset><legend>Diamond origin <span>{selection.origin}</span></legend><div class="rb-carats">{#each ['Lab grown', 'Natural'] as origin}<button type="button" class:selected={selection.origin === origin} aria-pressed={selection.origin === origin} onclick={() => selection.origin = origin}>{origin === 'Lab grown' ? 'Lab-grown diamond' : 'Natural diamond'}</button>{/each}</div></fieldset>
 					<fieldset>
 						<legend>Diamond shape <span>{selection.shape}</span></legend>
 						<div class="rb-shape-grid">
@@ -358,13 +362,13 @@
 
 			<div class="rb-panel-footer">
 				<div class="rb-estimate">
-					<div><span>Illustrative estimate</span><strong data-testid="ring-estimate">{money(estimate)}</strong></div>
+					<div><span>Illustrative estimate</span><strong data-testid="ring-estimate">{estimateLabel}</strong></div>
 				</div>
 				<details class="rb-breakdown">
 					<summary>View estimate details <ChevronDown size={13} /></summary>
 					<div>
 						<p><span>Setting &amp; metal</span><b>{money(settingEstimate)}</b></p>
-						<p><span>Lab-grown centre diamond</span><b>{money(carats[selection.carat].price)}</b></p>
+						<p><span>{selection.origin === 'Natural' ? 'Natural centre diamond' : 'Lab-grown centre diamond'}</span><b>{selection.origin === 'Natural' ? 'Quote required' : money(carats[selection.carat].price)}</b></p>
 						<small>Illustrative pricing for this design preview. Your final quote is confirmed separately.</small>
 					</div>
 				</details>

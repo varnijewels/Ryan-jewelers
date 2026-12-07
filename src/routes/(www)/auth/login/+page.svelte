@@ -4,6 +4,7 @@
 	import { page } from '$app/state'
 	import { toast } from 'svelte-sonner'
 	import { LoginModule } from '$lib/core/composables/index.js'
+	import { refreshLoginWishlist } from '$lib/theme/ryans-jewels/login-session.js'
 	import { authService } from '$lib/core/services/index.js'
 	import { normalizePhone } from '$lib/theme/ryans-jewels/auth-flow.js'
 	import RyansJewelsAuthShell from '$lib/theme/ryans-jewels/RyansJewelsAuthShell.svelte'
@@ -64,7 +65,7 @@
 			if (!user) return
 			userState.user = user
 			void loginModule.cartState?.updateEmail({ email: loginModule.identifier }).catch(() => undefined)
-			loginModule.wishlistState.setState()
+			void refreshLoginWishlist(loginModule.wishlistState)
 			await finishLogin()
 		} catch (error: any) {
 			toast.error(error?.message || 'Login failed')
@@ -81,7 +82,7 @@
 			const user = await authService.verifyOtp({ phone: loginModule.identifier, otp: loginModule.otp })
 			if (!user) return
 			userState.user = user
-			loginModule.wishlistState.setState()
+			void refreshLoginWishlist(loginModule.wishlistState)
 			await finishLogin()
 		} catch (error: any) {
 			toast.error(error?.message || 'The verification code is invalid or expired')

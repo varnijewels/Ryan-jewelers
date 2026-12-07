@@ -180,6 +180,28 @@ export function caratSizeChoices(option) {
 		? choices.sort((/** @type {any} */ a, /** @type {any} */ b) => a.carats - b.carats) : []
 }
 
+const ringStyles = ['Hidden Halo', 'Three Stone', 'Split Shank', 'Solitaire with Accents', 'Solitaire', 'Halo', 'Pavé', 'Cathedral', 'Vintage', 'Bezel', 'Tension']
+const styleKey = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** @param {unknown} value */
+export function ringStyleImage(value) {
+	const name = ringStyles.find(style => styleKey(value).includes(styleKey(style)))
+	return `/ryans-jewels/product/styles/${name ? styleKey(name).replaceAll(' ', '-') : 'ring'}.svg`
+}
+
+/** Catalog options remain the only purchasable style choices. @param {any} product */
+export function ringStyleControl(product) {
+	const pattern = /^(?:(?:ring|setting)[\s_]*)?style$/i
+	const option = productDimensions(product).find(option => pattern.test(option.title))
+	const attribute = productAttributeValue(product?.attributes, pattern)
+	const isRing = /\brings?\b/i.test([product?.title, product?.category?.name, ...(product?.categoryHierarchy || []).map(item => item.name)].join(' '))
+	if (!isRing && !/^ring[\s_]*style$/i.test(option?.title || '') && !(product?.attributes || []).some(item => /^ring[\s_]*style$/i.test(item.name || ''))) return null
+	if (option) return { ...option, readonly: false }
+	const inferred = isRing ? ringStyles.find(style => styleKey(product?.title).includes(styleKey(style))) : ''
+	const value = attribute || inferred
+	return value ? { id: 'catalog-ring-style', title: 'Ring Style', values: [{ value }], readonly: true } : null
+}
+
 /** Only dimensions with a real choice belong in the variation controls. @param {any} product */
 export function variationControls(product) {
 	return productDimensions(product).filter((option) => option.values.length > 1)

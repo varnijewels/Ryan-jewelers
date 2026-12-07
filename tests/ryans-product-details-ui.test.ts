@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { caratSizeChoices } from '../src/lib/theme/ryans-jewels/product-details.logic.js'
 import ProductDetails from '../src/lib/theme/ryans-jewels/RyansJewelsProductDetails.svelte'
@@ -112,5 +112,69 @@ describe('Ryan product purchase controls', () => {
         expect(screen.getByRole('button', { name: 'Add to Cart', exact: true })).toBeDisabled()
         await fireEvent.click(screen.getByRole('button', { name: 'Add to wishlist' }))
         expect(state.product.showLoginModal).toBe(true)
+    })
+})
+
+describe('catalog ring style picker', () => {
+    it('shows compact style images and updates the name and cart variant on selection', async () => {
+        state.page.data.product.options.push({ id: 'style', title: 'Ring Style', values: [{ value: 'Solitaire' }, { value: 'Hidden Halo' }] })
+        state.page.data.product.variants = [
+            { id: 'white-7', price: 100, options: [{ optionId: 'size', value: '7' }, { optionId: 'style', value: 'Solitaire' }] },
+            { id: 'hidden-6', price: 140, options: [{ optionId: 'size', value: '6' }, { optionId: 'style', value: 'Hidden Halo' }] },
+            { id: 'hidden-7', price: 150, options: [{ optionId: 'size', value: '7' }, { optionId: 'style', value: 'Hidden Halo' }] }
+        ]
+        render(ProductDetails)
+        const picker = screen.getByRole('group', { name: 'Ring style', exact: true })
+        expect(screen.getByLabelText('Selected ring style')).toHaveTextContent('Solitaire')
+        expect(within(picker).getAllByRole('button')).toHaveLength(2)
+        const hidden = within(picker).getByRole('button', { name: 'Hidden Halo', exact: true })
+        expect(hidden.querySelector('img')).toHaveAttribute('width', '30')
+        expect(hidden.querySelector('img')).toHaveAttribute('height', '30')
+        expect(hidden.querySelector('img')).toHaveAttribute('src', '/ryans-jewels/product/styles/hidden-halo.svg')
+        await fireEvent.click(hidden)
+        expect(screen.getByLabelText('Selected ring style')).toHaveTextContent('Hidden Halo')
+        expect(hidden).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('combobox', { name: 'Select Ring Size' })).toHaveValue('7')
+        expect(screen.getAllByRole('button', { name: 'Hidden Halo', exact: true })).toHaveLength(1)
+        await fireEvent.click(screen.getByRole('button', { name: 'Add to Cart', exact: true }))
+        await waitFor(() => expect(state.product.cartState.addOrUpdate).toHaveBeenCalledWith({ productId: 'ring', variantId: 'hidden-7', qty: 1 }))
+    })
+    it('supports all style names when those options exist in the catalog', () => {
+        const values = ['Solitaire', 'Halo', 'Hidden Halo', 'Three Stone', 'Pavé', 'Cathedral', 'Split Shank', 'Vintage', 'Bezel', 'Tension']
+        state.page.data.product.options.push({ id: 'style', title: 'Style', values: values.map(value => ({ value })) })
+        state.page.data.product.variants = values.map((value, index) => ({ id: index ? `style-${index}` : 'white-7', price: 100 + index, options: [{ optionId: 'size', value: '7' }, { optionId: 'style', value }] }))
+        render(ProductDetails)
+        const picker = screen.getByRole('group', { name: 'Ring style', exact: true })
+        expect(within(picker).getAllByRole('button')).toHaveLength(values.length)
+        for (const value of values) expect(within(picker).getByRole('button', { name: value, exact: true }).querySelector('img')?.getAttribute('src')).toMatch(/\/product\/styles\/.+\.svg$/)
+    })
+    it('uses the matching grouped product, preserving the current size and metal', async () => {
+        Object.assign(state.page.data.product, {
+            attributes: [{ name: 'Ring Style', value: 'Solitaire', isGrouped: true }],
+            ag: { 'Ring Style': ['Solitaire', 'Hidden Halo'] },
+            pg: [
+                { id: 'ring', slug: 'ring', 'Ring Style': 'Solitaire', 'Ring Size': '7', 'Metal Color': 'White Gold' },
+                { id: 'other-size', slug: 'hidden-size-6', 'Ring Style': 'Hidden Halo', 'Ring Size': '6', 'Metal Color': 'White Gold' },
+                { id: 'hidden', slug: 'hidden-size-7', 'Ring Style': 'Hidden Halo', 'Ring Size': '7', 'Metal Color': 'White Gold' }
+            ]
+        })
+        render(ProductDetails)
+        await fireEvent.click(screen.getByRole('button', { name: 'Hidden Halo', exact: true }))
+        await waitFor(() => expect(state.goto).toHaveBeenCalledWith('/products/hidden-size-7', { noScroll: true, keepFocus: true }))
+    })
+    it('shows a single catalog style without inventing additional choices', () => {
+        state.page.data.product.title = 'Round Solitaire Engagement Ring in 14K Gold'
+        render(ProductDetails)
+        const picker = screen.getByRole('group', { name: 'Ring style', exact: true })
+        expect(screen.getByLabelText('Selected ring style')).toHaveTextContent('Solitaire')
+        expect(within(picker).getAllByRole('button')).toHaveLength(1)
+        expect(within(picker).getByRole('button', { name: 'Solitaire' })).toBeDisabled()
+        expect(screen.queryByRole('button', { name: 'Hidden Halo', exact: true })).not.toBeInTheDocument()
+    })
+    it('does not add ring styles to products without catalog style information', () => {
+        state.page.data.product.title = 'Diamond Stud Earrings'
+        state.page.data.product.options.push({ id: 'style', title: 'Style', values: [{ value: 'Stud' }, { value: 'Hoop' }] })
+        render(ProductDetails)
+        expect(screen.queryByRole('group', { name: 'Ring style', exact: true })).not.toBeInTheDocument()
     })
 })

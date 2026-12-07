@@ -1,27 +1,36 @@
 <script lang="ts">
- import { ArrowUpRight, ArrowRight } from '@lucide/svelte'
- import { menuChildren, menuHref, menuLabel, type AdminMenuItem } from './admin-menu.js'
- let { category, menuId, open = false, onNavigate }: { category: AdminMenuItem; menuId: string; open?: boolean; onNavigate?: () => void } = $props()
- const styles = $derived(menuChildren(category).flatMap(group => menuChildren(group).length ? menuChildren(group) : [group]))
+	import { menuHref, menuLabel, type AdminMenuItem } from './admin-menu.js'
+	import { categoryFilterHref, centerShapes, megaMenuColumns } from './mega-menu-data.js'
+	let { category, menuId, open = false, onNavigate }: { category: AdminMenuItem; menuId: string; open?: boolean; onNavigate?: () => void } = $props()
+	const columns = $derived(megaMenuColumns(category))
 </script>
+
 <div class="rj-admin-mega" id={menuId} inert={!open} aria-label="{menuLabel(category)} subcategories">
- <div class="menu-intro"><p class="eyebrow">THE COLLECTION</p><h2>{menuLabel(category)}</h2><p>Find the details that feel like you.</p><a class="shop-all" href={menuHref(category)} onclick={onNavigate}>Shop all {menuLabel(category)} <ArrowUpRight size={17} /></a></div>
- <div class="menu-styles"><p class="eyebrow">EXPLORE BY STYLE</p><ul>{#each styles as item}<li><a href={menuHref(item)} onclick={onNavigate}><span>{menuLabel(item)}</span><ArrowRight size={15} strokeWidth={1.4} /></a></li>{/each}</ul></div>
+	<div class="menu-columns">
+		<section class="shape-column" aria-labelledby={`${menuId}-shapes`}>
+			<h3 id={`${menuId}-shapes`}>Shop by Center Shape</h3>
+			<ul>{#each centerShapes as shape}<li><a class="shape-link" href={categoryFilterHref(category, 'uiShape', shape)} onclick={onNavigate}><span class="shape-image"><img src={shape === 'Heart' ? '/ryans-jewels/product/customizer/heart.svg' : `/ryans-jewels/diamonds/${shape.toLowerCase()}.jpg`} width="28" height="28" alt="" /></span><span>{shape}</span></a></li>{/each}</ul>
+		</section>
+		{#each columns as column, index}
+			<section aria-labelledby={`${menuId}-column-${index}`}><h3 id={`${menuId}-column-${index}`}>{column.title}</h3><ul>{#each column.links as link}<li><a href={link.href} onclick={onNavigate}>{link.name}</a></li>{/each}</ul></section>
+		{/each}
+	</div>
+	<a class="shop-all" href={menuHref(category)} onclick={onNavigate}>Shop all {menuLabel(category)}</a>
 </div>
+
 <style>
- .rj-admin-mega { position: absolute; top: 100%; left: 50%; width: min(1000px, calc(100% - 64px)); display: grid; grid-template-columns: 260px 1fr; background: #fff; border: 1px solid #ece9e2; border-top: 2px solid var(--rj-gold, #cca646); border-radius: 0 0 8px 8px; box-shadow: 0 18px 35px #22222214; visibility: hidden; opacity: 0; pointer-events: none; transform: translate(-50%, 6px); transition: opacity 160ms, transform 160ms, visibility 160ms; color: #303030; }
- .menu-intro { padding: 32px; background: #f8f7f4; border-radius: 0 0 0 8px; }
- .eyebrow { margin: 0 0 20px; font-size: 10px; letter-spacing: 1.8px; color: #8b7545; }
- h2 { margin: 0 0 12px; font: 36px/1.1 'Libre Baskerville', serif; }
- .menu-intro > p:not(.eyebrow) { margin: 0; font-size: 13px; line-height: 1.7; color: #777; }
- .shop-all { display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; padding-bottom: 7px; border-bottom: 1px solid #c9ae70; font-size: 12px; color: #303030; text-decoration: none; }
- .menu-styles { padding: 32px; }
- .menu-styles .eyebrow { margin-bottom: 12px; }
- ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; list-style: none; margin: 0; padding: 0; }
- li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 43px; padding: 10px 9px; border-bottom: 1px solid #f0efeb; font-size: 13px; text-decoration: none; color: #454545; transition: background 150ms, color 150ms; }
- li a :global(svg) { color: #b49a60; opacity: 0; transition: opacity 150ms; flex-shrink: 0; }
- li a:hover, li a:focus-visible { color: #8c6c29; background: #faf8f3; }
- li a:hover :global(svg), li a:focus-visible :global(svg) { opacity: 1; }
- a:focus-visible { outline: 2px solid var(--rj-gold); outline-offset: 3px; }
- @media (prefers-reduced-motion: reduce) { .rj-admin-mega, li a { transition: none; } }
+	.rj-admin-mega { position: absolute; top: 100%; left: 0; right: 0; z-index: 100; padding: 28px var(--rj-page-gutter, 80px) 26px; max-height: calc(100dvh - 135px); overflow-y: auto; background: #fff; border-top: 1px solid #b9a381; border-bottom: 1px solid #e7e2da; box-shadow: 0 14px 22px #2222220a; visibility: hidden; opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; color: #303030; }
+	.menu-columns { display: grid; grid-template-columns: 1.05fr 1.12fr 1.12fr 1.12fr 1.12fr 1.12fr; gap: clamp(22px, 2.9vw, 56px); }
+	section { min-width: 0; }
+	h3 { margin: 0 0 13px; color: #6d6b66; font: 400 17px/1.4 'Inria Serif', Georgia, serif; }
+	ul { list-style: none; margin: 0; padding: 0; }
+	li a { display: flex; align-items: center; min-height: 30px; padding: 5px 0; color: #262626; font-size: 12px; line-height: 1.55; text-decoration: none; }
+	li a:hover { color: #8a6928; text-decoration: underline; text-underline-offset: 4px; }
+	li .shape-link { min-height: 37px; gap: 14px; padding: 3px 0; }
+	.shape-image { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; }
+	.shape-image img { width: 26px; height: 28px; object-fit: contain; mix-blend-mode: multiply; }
+	.shop-all { display: inline-block; margin-top: 24px; color: #292824; font: 400 18px/1.4 'Inria Serif', Georgia, serif; text-underline-offset: 5px; }
+	a:focus-visible { outline: 2px solid #8a6928; outline-offset: 4px; }
+	@media(max-width:1399px) { .rj-admin-mega { padding-inline: 40px; } .menu-columns { gap: 22px; } h3 { font-size: 15px; } li a { font-size: 11px; } }
+	@media(prefers-reduced-motion:reduce) { .rj-admin-mega { transition: none; } }
 </style>

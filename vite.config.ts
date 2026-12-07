@@ -6,6 +6,8 @@ export default defineConfig(({ command, mode }) => {
 	return {
 		plugins: [sveltekit()],
 		resolve: { dedupe: ['svelte-sonner'] },
+		// Local service overrides must stay live source, rather than a cached SDK dependency.
+		optimizeDeps: { exclude: ['kitcommerce.config'] },
 		ssr: {
 			noExternal: ['bits-ui']
 		},

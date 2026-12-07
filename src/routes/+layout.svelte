@@ -3,7 +3,7 @@
 	import '$lib/theme/ryans-jewels/christmas.css'
 	import { Toaster } from '@misiki/kitcommerce-core'
 	import { getThemeFontsUrl } from '$lib/theme/index.js'
-	import { setUserState } from '$lib/core/stores/index.js'
+	import { setUserState, setCartState, setWishlistState } from '$lib/core/stores/index.js'
 	import { UserService } from '$lib/core/services/index.js'
 	import { GoogleAnalytics } from '$lib/core/components/index.js'
 	import RjPageLoader from '$lib/theme/ryans-jewels/RjPageLoader.svelte'
@@ -30,6 +30,11 @@
 	}
 	let { children, data }: { children: Snippet; data: LayoutData } = $props()
 	const userState = setUserState()
+	setCartState()
+	const wishlistState = setWishlistState()
+	$effect(() => {
+		if (!userState.user?.id && !userState.user?.userId) { wishlistState.isWishlisted = {}; wishlistState.count = 0 }
+	})
 	function seedAuthState() {
 		if (data?.user) userState.user = data.user
 		if (data?.isPublicHomepage && !data?.user) userState.loading = true

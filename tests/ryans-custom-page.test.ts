@@ -54,3 +54,13 @@ it('keeps the customer idea and allows retry when an enquiry fails', async () =>
 	expect(screen.getByRole('button', { name: 'Send enquiry' })).toBeEnabled()
 	expect(mocks.goto).not.toHaveBeenCalled()
 })
+
+it('connects the entire personal banner and both diamond-origin options to Ring Studio', () => {
+	render(CustomPage)
+	expect(screen.getByRole('link', { name: 'Create from scratch' })).toHaveAttribute('href', '/ring-builder')
+	expect(screen.getByRole('link', { name: 'Create your own ring in the Ring Studio' })).toHaveAttribute('href', '/ring-builder')
+	for (const [name, origin] of [['Lab-grown diamond', 'lab-grown'], ['Natural diamond', 'natural']]) {
+		const href = screen.getByRole('link', { name }).getAttribute('href')!
+		expect(new URL(href, 'http://shop.test').searchParams.get('origin')).toBe(origin)
+	}
+})

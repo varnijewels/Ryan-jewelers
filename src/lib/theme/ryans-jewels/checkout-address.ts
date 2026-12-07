@@ -3,7 +3,8 @@ export function blankCheckoutAddress(countryCode = 'US') {
 }
 
 export function normalizeCheckoutAddress(address: any) {
-	return Object.fromEntries(Object.entries(address).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]))
+	const normalized = Object.fromEntries(Object.entries(address).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]))
+	return { ...normalized, id: normalized.id || 'new' }
 }
 
 export function addressError(address: any) {

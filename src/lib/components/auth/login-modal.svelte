@@ -11,6 +11,7 @@
 	import { LoginModule, loginModuleSchema as schemas } from '$lib/core/composables/index.js'
 	import { z } from 'zod'
 	import { toast } from '@misiki/kitcommerce-core'
+	import { refreshLoginWishlist } from '$lib/theme/ryans-jewels/login-session.js'
 	import { authService } from '$lib/core/services/index.js'
 	import { goto } from '$app/navigation'
 	import RyansJewelsAuthPopupShell from '$lib/theme/ryans-jewels/RyansJewelsAuthPopupShell.svelte'
@@ -79,7 +80,7 @@
 			if (!user) return
 			userState.user = user
 			void loginModule.cartState?.updateEmail({ email: loginModule.identifier }).catch(() => undefined)
-			loginModule.wishlistState.setState()
+			void refreshLoginWishlist(loginModule.wishlistState)
 			await resumeCheckout()
 		} catch (error: any) {
 			toast.error(error?.message || 'Login failed')

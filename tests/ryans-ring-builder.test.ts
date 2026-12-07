@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from '$app/state'
 import RjRingBuilder from '../src/lib/theme/ryans-jewels/RjRingBuilder.svelte'
 
 vi.mock('../src/lib/core/utils/index.js', async () => {
@@ -10,7 +11,7 @@ vi.mock('../src/lib/core/utils/index.js', async () => {
 })
 
 describe('Ryan Ring Studio UI', () => {
-	beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })
+	beforeEach(() => { page.url = new URL('http://localhost:3000/ring-builder'); HTMLElement.prototype.scrollIntoView = vi.fn() })
 	it('keeps choices across steps and includes them in the review and estimate', async () => {
 		render(RjRingBuilder)
 		await fireEvent.click(screen.getByRole('button', { name: 'Twist' }))
@@ -63,4 +64,15 @@ describe('Ryan Ring Studio UI', () => {
 		expect(screen.getByRole('button', { name: 'Solitaire' })).toHaveAttribute('aria-pressed', 'true')
 		expect(screen.getByTestId('ring-estimate')).toHaveTextContent('$1,280')
 	})
+})
+
+it('opens a natural-diamond banner selection in the builder without using a lab-grown quote', async () => {
+	page.url = new URL('http://localhost:3000/ring-builder?origin=natural&step=diamond&shape=Oval')
+	render(RjRingBuilder)
+	expect(screen.getByRole('heading', { name: 'Choose a diamond' })).toBeInTheDocument()
+	expect(screen.getByRole('button', { name: 'Natural diamond', exact: true })).toHaveAttribute('aria-pressed', 'true')
+	expect(screen.getByRole('button', { name: 'Oval', exact: true })).toHaveAttribute('aria-pressed', 'true')
+	expect(screen.getByTestId('ring-estimate')).toHaveTextContent('Quote required')
+	await fireEvent.click(screen.getByRole('button', { name: 'Step 5: Review' }))
+	expect(screen.getByText('Oval · 1.00 ct · Natural')).toBeInTheDocument()
 })

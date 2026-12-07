@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { setCartState, setProductState, setWishlistState } from '$lib/core/stores/index.js'
+	import { setProductState } from '$lib/core/stores/index.js'
 	import Nav from '$lib/components/nav/nav.svelte'
 	import Footer from '$lib/components/common/footer.svelte'
 	import { StorePlugins } from '$lib/core/components/index.js'
@@ -14,9 +14,7 @@
 	let pageContent: HTMLElement
 	let revealCleanups: Array<() => void> = []
 
-	setCartState()
 	setProductState()
-	setWishlistState()
 
 	$effect(() => {
 		if (!browser || data.theme?.name !== 'ryans-jewels') return

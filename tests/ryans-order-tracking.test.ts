@@ -76,3 +76,24 @@ describe('order tracking lookup', () => {
 		expect(query.get('otp')).toBe('123456')
 	})
 })
+
+describe('courier tracking number access', () => {
+	it.each([null, { id: 'unverified', isEmailVerified: false }])('rejects an unauthenticated AWB lookup before calling either API', async user => {
+		const request = event('?tracking=1Z999TEST123', user)
+		expect(await load(request)).toMatchObject({ signInRequired: true, orders: [] })
+		expect(request.fetch).not.toHaveBeenCalled()
+	})
+	it('loads only the account order matching the courier tracking number', async () => {
+		const tracked = { ...order, fulfillment: { trackingNumber: '1Z999TEST123', courierName: 'UPS' } }
+		const request = event('?tracking=1Z999TEST123', customer, { pageSize: 10, count: 2, data: [tracked, { ...order, id: 'unrelated', fulfillment: { trackingNumber: 'OTHER123' } }] })
+		const result = await load(request)
+		expect(result.orders).toHaveLength(1)
+		expect(result.orders[0]).toMatchObject(tracked)
+		expect(result.lookup).toBe('tracking')
+	})
+	it('rejects malformed tracking numbers before calling the API', async () => {
+		const request = event('?tracking=https%3A%2F%2Fevil.example', customer)
+		expect((await load(request)).message).toContain('valid courier tracking number')
+		expect(request.fetch).not.toHaveBeenCalled()
+	})
+})

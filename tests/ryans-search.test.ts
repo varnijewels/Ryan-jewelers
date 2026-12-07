@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ goto: vi.fn(), autocomplete: vi.fn(), afterNavigate: vi.fn() }))
@@ -49,6 +49,35 @@ describe('Ryan full-width slide-down search', () => {
 		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 		await openSearch(); expect(screen.getByRole('searchbox')).toHaveValue('')
 	})
+	it('shows catalog suggestions beside five real product cards with sale prices', async () => {
+		mocks.autocomplete.mockResolvedValue({ data: Array.from({length:6}, (_, index) => ({title:`Search ring ${index + 1}`,slug:`search-ring-${index + 1}`,thumbnail:'/ring.webp',price:125,mrp:150})) })
+		render(RjSearch); await openSearch()
+		await fireEvent.input(screen.getByRole('searchbox'), {target:{value:'rings'}})
+		const products = screen.getByRole('region', {name:'Relevant products'})
+		expect(await within(products).findByRole('link', {name:/Search ring 1/})).toHaveAttribute('href','/products/search-ring-1')
+		expect(within(products).getAllByRole('link')).toHaveLength(6)
+		expect(within(products).queryByText('Search ring 6')).not.toBeInTheDocument()
+		expect(within(products).getAllByText('$150.00')[0].tagName).toBe('S')
+		const suggestions = screen.getByRole('navigation', {name:'Search suggestions'})
+		expect(within(suggestions).getByRole('link', {name:'Engagement Rings'})).toHaveAttribute('href','/products?categories=engagement')
+		expect(within(suggestions).queryByRole('link', {name:'Earrings'})).not.toBeInTheDocument()
+		const suggestion = within(suggestions).getByRole('link', {name:'Engagement Rings'})
+		suggestion.addEventListener('click', event => event.preventDefault(), {once:true})
+		await fireEvent.click(suggestion)
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+	})
+	it('clears results and suggestions while keeping the search input focused', async () => {
+		render(RjSearch); await openSearch()
+		await fireEvent.input(screen.getByRole('searchbox'), {target:{value:'diamond'}})
+		await screen.findByRole('link', {name:/Diamond pendant/})
+		await fireEvent.click(screen.getByRole('button', {name:'Clear search'}))
+		expect(screen.getByRole('searchbox')).toHaveValue('')
+		expect(screen.getByRole('searchbox')).toHaveFocus()
+		expect(screen.queryByRole('navigation', {name:'Search suggestions'})).not.toBeInTheDocument()
+		expect(screen.queryByRole('link', {name:/Diamond pendant/})).not.toBeInTheDocument()
+		expect(screen.getByRole('dialog')).toBeInTheDocument()
+	})
+
 	it('submits an encoded query and closes the panel', async () => {
 		render(RjSearch); await openSearch()
 		await fireEvent.input(screen.getByRole('searchbox'), { target: { value: ' rings & diamonds ' } })
