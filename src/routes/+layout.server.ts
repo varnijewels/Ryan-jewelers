@@ -3,6 +3,7 @@ import { CategoryService, ProductService, UserService } from '$lib/core/services
 import { withoutDemoProducts } from '$lib/theme/ryans-jewels/product-filters.js'
 import { canonicalProductPath, ryansSeoText } from '$lib/theme/ryans-jewels/seo.js'
 import { resolveStorefrontTheme } from '$lib/theme/index.js'
+import { isCustomerSignedIn } from '$lib/theme/ryans-jewels/auth-gate.logic.js'
 
 export async function load(event: any) {
 	const data = await layoutServer(event)
@@ -18,7 +19,8 @@ export async function load(event: any) {
 	const sid = event.cookies.get('connect.sid')
 	if (!isPublicHomepage && sid && sid !== 'dev-session') {
 		try {
-			user = await new UserService(event.fetch).getMe()
+			const restoredUser = await new UserService(event.fetch).getMe()
+			if (isCustomerSignedIn(restoredUser)) user = restoredUser
 		} catch {
 			// An expired session is the same as being signed out.
 		}

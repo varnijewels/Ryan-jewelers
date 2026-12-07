@@ -16,6 +16,7 @@ const staticPaths = [
 	'/about-us',
 	'/contact-us',
 	'/services',
+	'/custom',
 	'/faqs',
 	'/best-offers',
 	'/blog',

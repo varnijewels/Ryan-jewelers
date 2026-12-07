@@ -59,6 +59,13 @@ describe('Ryan checkout authentication', () => {
 		})
 	})
 
+	it('rejects an unverified signup session at every protected checkout step', async () => {
+		for (const path of ['/checkout/cart', '/checkout/address', '/checkout/payment']) {
+			const response = new Response(JSON.stringify({ id: 'pending-user', isEmailVerified: false }), { status: 200 })
+			await expect(load(event(path, 'signup-session', response))).rejects.toMatchObject({ status: 307, location: '/auth/login?redirect=' + encodeURIComponent(path) })
+		}
+	})
+
 	it('rejects expired sessions and empty user responses', async () => {
 		for (const response of [new Response('{}', { status: 401 }), new Response('{}', { status: 200 })]) {
 			await expect(load(event('/checkout/cart', 'stale-session', response))).rejects.toMatchObject({

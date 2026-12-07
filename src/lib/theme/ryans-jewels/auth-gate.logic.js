@@ -1,16 +1,16 @@
 export const LOGIN_PROMPT_DELAY_MS = 5 * 60 * 1000
 
-/** @param {{ userId?: string, id?: string } | null | undefined} user */
+/** @param {{ userId?: string, id?: string, isEmailVerified?: boolean } | null | undefined} user */
 export function isCustomerSignedIn(user) {
-	return Boolean(user?.userId || user?.id)
+	return Boolean(user?.userId || user?.id) && user?.isEmailVerified !== false
 }
 
-/** @param {{ userId?: string, id?: string } | null | undefined} user @param {boolean} guestCheckoutEnabled */
+/** @param {{ userId?: string, id?: string, isEmailVerified?: boolean } | null | undefined} user @param {boolean} guestCheckoutEnabled */
 export function canAccessCheckout(user, guestCheckoutEnabled) {
 	return guestCheckoutEnabled || isCustomerSignedIn(user)
 }
 
-/** @param {{ userId?: string, id?: string } | null | undefined} user @param {boolean} alreadyShown */
+/** @param {{ userId?: string, id?: string, isEmailVerified?: boolean } | null | undefined} user @param {boolean} alreadyShown */
 export function shouldShowDelayedLogin(user, alreadyShown) {
 	return !alreadyShown && !isCustomerSignedIn(user)
 }

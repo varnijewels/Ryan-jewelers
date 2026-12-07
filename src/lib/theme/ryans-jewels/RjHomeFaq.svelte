@@ -19,7 +19,7 @@
 			<p class="faq-intro">A few answers for thoughtful holiday shopping, from our Salisbury team.</p>
 			<a class="faq-all" href="/faqs">Explore all FAQs <ArrowUpRight size={16} strokeWidth={1.4} aria-hidden="true" /></a>
 			<div class="faq-conversation">
-				<span class="faq-monogram" aria-hidden="true">R</span>
+				<img class="faq-monogram" src="/ryans-jewels/navigation/tablet-menu-logo.png" alt="Ryan Jewelers" width="72" height="72" loading="lazy" />
 				<div><p>Prefer talking it through?</p><a href="/contact-us">Talk to your jeweler <ArrowRight size={16} strokeWidth={1.4} aria-hidden="true" /></a></div>
 			</div>
 		</header>
@@ -44,7 +44,7 @@
 	.faq-intro { max-width: 32ch; margin: 20px 0 16px; color: var(--rh-muted, #64675f); font-size: 15px; line-height: 1.75; }
 	.faq-all { display: inline-flex; min-height: 44px; align-items: center; gap: 18px; color: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 5px; }
 	.faq-conversation { display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin-top: 32px; padding-top: 24px; border-top: 1px solid #d7dacf; }
-	.faq-monogram { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid #b9bda9; border-radius: 50%; color: #566247; font-family: var(--font-heading, Georgia, serif) !important; font-size: 25px; }
+	.faq-monogram { display: block; width: 72px; height: 72px; flex: 0 0 72px; object-fit: contain; }
 	.faq-conversation p { margin: 0 0 4px; color: var(--rh-muted, #64675f); font-size: 13px; line-height: 1.5; }
 	.faq-conversation a { display: inline-flex; min-height: 36px; align-items: center; gap: 16px; color: inherit; font-size: 14px; text-decoration: none; }
 	.faq-conversation a:hover { text-decoration: underline; text-underline-offset: 5px; }

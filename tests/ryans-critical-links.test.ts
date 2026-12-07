@@ -45,7 +45,7 @@ describe('Ryan critical account links', () => {
 		expect(footer).toContain('Carefully packed and dispatched quickly for a secure delivery.')
 		expect(footer).toContain("title: 'Support'")
 		expect(footer).toContain("{ label: 'Blog', href: '/blog' }")
-		expect(footer).toContain("{ label: 'Customise Design', href: '/products' }")
+		expect(footer).toContain("{ label: 'Customise Design', href: '/custom' }")
 		expect(footer).toContain("{ label: 'Contact Us', href: '/contact-us' }")
 	})
 

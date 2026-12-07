@@ -1,11 +1,9 @@
 <script lang="ts">
-	import { AuthButton } from '$lib/core/components/index.js'
-	import { Button } from '$lib/components/ui/button/index.js'
 	let { data } = $props()
 </script>
 
 <svelte:head>
-	<title>Email Verification Successful</title>
+	<title>{data.status === 'success' ? 'Email Verified' : 'Email Verification Failed'} | Ryan Jewelers</title>
 </svelte:head>
 
 {#if data.status === 'success'}
@@ -23,9 +21,7 @@
 			</div>
 
 			<div class="pt-4">
-				<AuthButton type="login" extraqueries={{ redirect: '/' }}>
-					<Button variant="default" class="bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600">Log in</Button>
-				</AuthButton>
+				<a href="/auth/login" class="rj-auth-submit inline-flex min-h-12 min-w-40 items-center justify-center px-6 no-underline">Log in</a>
 			</div>
 		</div>
 	</div>
@@ -44,9 +40,7 @@
 			</div>
 
 			<div class="pt-4">
-				<AuthButton type="login" extraqueries={{ redirect: '/' }}>
-					<Button variant="default" class="bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600">Log in</Button>
-				</AuthButton>
+				<a href="/auth/login" class="rj-auth-submit inline-flex min-h-12 min-w-40 items-center justify-center px-6 no-underline">Log in</a>
 			</div>
 		</div>
 	</div>

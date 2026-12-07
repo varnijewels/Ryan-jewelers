@@ -57,6 +57,19 @@ describe('Ryan account auth guard', () => {
 		expect(result.store.countries).toEqual(['US'])
 	})
 
+	it('does not restore an unverified signup session into the storefront', async () => {
+		const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'pending-user', role: 'USER', isEmailVerified: false }), { status: 200 }))
+		const result = await loadRoot({ cookies: { get: () => 'signup-session' }, fetch, locals: { storeDetails: { id: 'store-1' } }, request: { headers: new Headers() }, url: new URL('https://shop.test/custom') } as any)
+		expect(result.user).toBeNull()
+	})
+
+	it('blocks account and message pages for an unverified signup session', async () => {
+		for (const [path, loader] of [['/my', load], ['/messages', loadMessages]] as const) {
+			const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'pending-user', role: 'USER', isEmailVerified: false }), { status: 200 }))
+			await expect(loader({ cookies: { get: () => 'signup-session' }, fetch, url: new URL('https://shop.test' + path) } as any)).rejects.toMatchObject({ status: 307, location: '/?show_auth=true&login=true&redirect=' + encodeURIComponent(path) })
+		}
+	})
+
 	it('keeps the cacheable homepage free of session-specific user data', async () => {
 		const fetch = vi.fn()
 		const result = await loadRoot({

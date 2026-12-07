@@ -6,7 +6,8 @@
 	const userState = getUserState()
 	let sidebar: HTMLElement
 	const items = [
-		{ label: 'My Profile', href: '/my', icon: 'dashboard-profile.svg', match: (path: string) => path === '/my' || path.startsWith('/my/profile') },
+		{ label: 'Overview', href: '/my', icon: 'dashboard-profile.svg', match: (path: string) => path === '/my' },
+		{ label: 'Personal details', href: '/my/profile', icon: 'dashboard-profile.svg' },
 		{ label: 'Order History', href: '/my/orders', icon: 'dashboard-order.svg' },
 		{ label: 'My Wishlist', href: '/my/wishlist', icon: 'dashboard-wishlist.svg' },
 		{ label: 'Track Orders', href: '/order-tracking', icon: 'dashboard-track.svg' },
@@ -29,6 +30,7 @@
 </script>
 
 <aside bind:this={sidebar} class="rj-account-sidebar" aria-label="My account navigation">
+	<header><p>Ryan Jewelers</p><h2>My account</h2></header>
 	<nav>
 		{#each items as item}
 			{#if item.divider}
@@ -53,24 +55,29 @@
 </aside>
 
 <style>
-	.rj-account-sidebar { box-sizing: border-box; width: 100%; height: 614px; padding: 24px; border: 1px solid #c2c2c2; border-radius: 6px; background: #fff; font-family: 'Lato', sans-serif; }
-	nav { display: flex; flex-direction: column; gap: 25px; }
-	a, button { display: flex; box-sizing: border-box; width: 100%; height: 24px; gap: 12px; align-items: center; padding: 0; border: 0; background: transparent; color: #606060; font: 400 16px/22px 'Lato', sans-serif; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
-	a img, button img { width: 24px; height: 24px; flex: 0 0 24px; filter: brightness(0); opacity: .62; }
-	a.active { height: 40px; gap: 10px; justify-content: center; padding: 8px 10px; border-radius: 3px; background: #cca646; color: #fff; }
-	a.active img { filter: brightness(0) invert(1); opacity: 1; }
-	a:hover:not(.active), button:hover { color: #202020; }
-	hr { width: 100%; height: 1px; margin: 0; border: 0; background: #d9d9d9; }
-	.logout { color: #d73535; }
-	.logout img { filter: none; opacity: 1; }
-	.logout:hover { color: #d73535; }
+	.rj-account-sidebar { box-sizing: border-box; width: 100%; height: auto; padding: 4px 24px 24px 0; border-right: 1px solid var(--rj-rule, #e1d6be); background: #fff; font-family: var(--font-body, Arial, sans-serif); }
+	header { padding: 0 12px 24px; }
+	header p { margin: 0 0 8px; color: #795a20; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+	header h2 { margin: 0; color: var(--rj-ink, #404040); font: 400 26px/1.3 var(--font-heading, Georgia, serif); }
+	nav { display: flex; flex-direction: column; gap: 6px; }
+	a, button { display: flex; box-sizing: border-box; width: 100%; min-height: 44px; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--rj-ink-2, #606060); font: 400 14px/22px var(--font-body, Arial, sans-serif); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+	a img, button img { width: 20px; height: 20px; flex: 0 0 20px; filter: brightness(0); opacity: .62; }
+	a.active { box-shadow: inset 2px 0 var(--rj-gold, #cca646); background: var(--rj-cream, #faf6ea); color: var(--rj-ink, #404040); font-weight: 500; }
+	a.active img { filter: brightness(0); opacity: .8; }
+	a:hover:not(.active), button:hover { background: var(--rj-surface, #f4f4f4); color: var(--rj-heading, #202020); }
+	hr { width: 100%; height: 1px; margin: 10px 0; border: 0; background: var(--rj-rule, #e1d6be); }
+	.logout { color: #813c46; }
+	.logout img { filter: brightness(0); opacity: .65; }
+	.logout:hover { color: #813c46; }
 	.logout:disabled { opacity: .55; cursor: wait; }
 
+	a:focus-visible, button:focus-visible { outline: 2px solid #8b6b29; outline-offset: 2px; }
 	@media (max-width: 900px) {
-		.rj-account-sidebar { width: 100%; height: auto; padding: 12px; overflow-x: auto; }
+		header { display: none; }
+		.rj-account-sidebar { width: 100%; height: auto; margin-bottom: 28px; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--rj-rule, #e1d6be); overflow-x: auto; }
 		nav { width: max-content; flex-direction: row; gap: 10px; align-items: center; }
 		a, button { width: auto; height: 40px; padding: 8px 10px; border-radius: 3px; }
 		a.active { margin: 0; }
-		hr { width: 1px; height: 28px; }
+		hr { width: 1px; height: 28px; margin: 0; }
 	}
 </style>

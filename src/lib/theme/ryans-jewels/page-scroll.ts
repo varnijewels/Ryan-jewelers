@@ -14,7 +14,7 @@ export function enableSmoothPageScroll() {
 		scroller?.destroy()
 		scroller = eligibility.matches ? new Lenis({
 			autoRaf: true,
-			lerp: 0.05,
+			lerp: 0.16,
 			anchors: true,
 			allowNestedScroll: true,
 			stopInertiaOnNavigate: true,

@@ -115,16 +115,17 @@
  .social-playback { display: grid; width: 36px; height: 40px; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
  .social-playback:disabled { opacity: .25; cursor: default; }
  .social-playback:focus-visible { outline: 2px solid var(--rj-gold); outline-offset: 3px; }
- .social-viewport { width: 100%; overflow: hidden; }
- .social-grid { --social-gap: 18px; display: flex; align-items: flex-start; gap: var(--social-gap); touch-action: pan-y pinch-zoom; will-change: transform; }
- .social-grid > article { flex: 0 0 calc((100% - 5 * var(--social-gap)) / 6); min-width: 0; }
- .social-grid > article:last-child { margin-right: var(--social-gap); }
- .social-media { position: relative; aspect-ratio: 9 / 16; overflow: hidden; }
+ /* The viewport is the shared measurement origin before and after the track is transformed. */
+ .social-viewport { position: relative; width: 100%; overflow: hidden; }
+ .social-grid { --social-gap: 18px; display: flex; align-items: flex-start; touch-action: pan-y pinch-zoom; }
+ /* Slide padding keeps the gap intact when Embla repositions a card at the loop seam. */
+ .social-grid > article { box-sizing: border-box; flex: 0 0 calc((100% + var(--social-gap)) / 6); min-width: 0; padding-right: var(--social-gap); }
+ .social-media { position: relative; aspect-ratio: 9 / 16; overflow: hidden; isolation: isolate; border-radius: 12px; background: #111; }
  .social-media > a:not(.social-open), .social-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
  .social-preview-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: linear-gradient(transparent, #0002); pointer-events: none; }
  .social-open { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; background: #2228; color: #fff; }
  a:hover { color: #9a7d3c; }
  a:focus-visible { outline: 2px solid var(--rj-gold); outline-offset: 4px; }
- @media (max-width: 1000px) { h2 { font-size: 34px; } .social-actions { gap: 18px; } .social-grid { --social-gap: 12px; } .social-grid > article { flex-basis: calc((100% - 2 * var(--social-gap)) / 3); } }
- @media (max-width: 639px) { .rj-social { padding: 10px 24px 35px; } header { align-items: start; flex-direction: column; gap: 15px; margin-bottom: 22px; } .social-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px; } .social-controls { gap: 0; } .social-grid > article { flex-basis: calc((100% - var(--social-gap)) / 2); } h2 { font-size: 32px; } }
+ @media (max-width: 1000px) { h2 { font-size: 34px; } .social-actions { gap: 18px; } .social-grid { --social-gap: 12px; } .social-grid > article { flex-basis: calc((100% + var(--social-gap)) / 3); } }
+ @media (max-width: 639px) { .rj-social { padding: 10px 24px 35px; } header { align-items: start; flex-direction: column; gap: 15px; margin-bottom: 22px; } .social-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px; } .social-controls { gap: 0; } .social-grid > article { flex-basis: calc((100% + var(--social-gap)) / 2); } h2 { font-size: 32px; } }
 </style>

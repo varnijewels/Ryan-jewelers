@@ -8,16 +8,16 @@
 	import { fly, fade } from 'svelte/transition'
 	import RyansJewelsAccountProfile from '$lib/theme/ryans-jewels/RyansJewelsAccountProfile.svelte'
 
-	const profileModule = new MyProfileModule()
+	const profileModule = page.data?.theme?.name === 'ryans-jewels' ? null : new MyProfileModule()
 </script>
 
 <svelte:head>
-	<title>My Profile | Svelte Commerce</title>
+	<title>{page.data?.theme?.name === 'ryans-jewels' ? 'Profile details | Ryan Jewelers' : 'My Profile | Svelte Commerce'}</title>
 </svelte:head>
 
 {#if page.data?.theme?.name === 'ryans-jewels'}
-	<RyansJewelsAccountProfile {profileModule} />
-{:else}
+	<RyansJewelsAccountProfile />
+{:else if profileModule}
 <div class="mx-auto max-w-6xl md:py-8 md:py-12">
 	<div in:fly={{ y: 20, duration: 600 }} class="space-y-10">
 		<!-- Profile Header -->
@@ -133,6 +133,6 @@
 
 <style>
 	:global(body) {
-		background-color: #fafafa;
+		background-color: #fff;
 	}
 </style>

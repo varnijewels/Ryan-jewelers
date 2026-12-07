@@ -125,7 +125,7 @@ export const ryansJewelsFooter = {
 				{ label: 'About Us', href: '/about-us' },
 				{ label: 'FAQ', href: '/faqs' },
 				{ label: 'Blog', href: '/blog' },
-				{ label: 'Customise Design', href: '/products' },
+				{ label: 'Customise Design', href: '/custom' },
 				{ label: 'Contact Us', href: '/contact-us' }
 			]
 		}

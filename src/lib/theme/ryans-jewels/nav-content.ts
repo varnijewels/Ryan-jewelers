@@ -87,6 +87,7 @@ export const ryansJewelsNavContent: RyansJewelsNavContent = {
 		register: 'register'
 	},
 	information: [
+		{ label: 'Custom', href: '/custom' },
 		{ label: 'About Us', href: '/about-us' },
 		{ label: 'Contact Us', href: '/contact-us' }
 	],

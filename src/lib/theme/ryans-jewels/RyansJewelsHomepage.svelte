@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Gem, MapPin, MessageCircle } from '@lucide/svelte'
+	import { ArrowUpRight, Gem, MapPin, MessageCircle } from '@lucide/svelte'
 	import RjHero from './RjHero.svelte'
 	import RjLoveBanner from './RjLoveBanner.svelte'
 	import RjBestSellers from './RjBestSellers.svelte'
@@ -47,18 +47,20 @@
 
 	<RjLoveBanner />
 
+	<RjHomeShapes />
+
 	<section class="rh-bridal rh-gutter rh-section" aria-labelledby="rh-bridal-title">
 		<div class="rh-bridal-image"><picture><source type="image/avif" srcset="/ryans-jewels/home/campaign/oval-halo-hand-v1.avif" /><img src="/ryans-jewels/home/campaign/oval-halo-hand-v1.webp" alt="An oval halo diamond ring worn on the hand" width="1100" height="1375" loading="lazy" decoding="async" /></picture></div>
 		<div class="rh-bridal-copy">
 			<p class="rh-eyebrow">A very personal yes</p>
 			<h2 id="rh-bridal-title">Your forever.<br /><em>Your way.</em></h2>
 			<p>It starts with a feeling. Find the shape, the setting, and the little details that tell your story.</p>
-			<a class="rh-button" href="/ring-builder">Create your ring</a>
-			<a class="rh-text-link" href="/products?categories=engagement">Shop engagement rings</a>
+			<div class="rh-bridal-actions">
+				<a class="rh-button" href="/ring-builder">Create your ring <ArrowUpRight size={17} strokeWidth={1.4} aria-hidden="true" /></a>
+				<a class="rh-text-link" href="/products?categories=engagement">Shop engagement rings</a>
+			</div>
 		</div>
 	</section>
-
-	<RjHomeShapes />
 
 	{#each categoryRows as row}
 		<div class="rh-product-section">
@@ -68,7 +70,7 @@
 	{/each}
 
 	<section class="rh-gift-banner" aria-labelledby="rh-gift-title">
-		<picture><source media="(max-width: 639px)" srcset="/ryans-jewels/home/christmas/christmas-proposal-mobile-v4.webp" /><source type="image/avif" srcset="/ryans-jewels/home/christmas/christmas-proposal-v4.avif" /><img src="/ryans-jewels/home/christmas/christmas-proposal-v4.webp" alt="An emerald-cut diamond ring in a gift box beside a Christmas tree and candlelight" width="1920" height="800" loading="lazy" decoding="async" /></picture>
+		<picture><source media="(max-width: 639px)" srcset="/ryans-jewels/home/christmas/christmas-proposal-mobile-v5.webp" /><source type="image/avif" srcset="/ryans-jewels/home/christmas/christmas-proposal-v5.avif" /><img src="/ryans-jewels/home/christmas/christmas-proposal-v5.webp" alt="An emerald-cut diamond ring in a gift box beside a Christmas tree and candlelight" width="1920" height="800" loading="lazy" decoding="async" /></picture>
 		<div class="rh-gift-copy"><p class="rh-eyebrow">For someone who means everything</p><h2 id="rh-gift-title">The best gifts<br /><em>feel personal.</em></h2><p>For the one on your mind.<br />And the moment under the tree.</p><a class="rh-button" href="/products">Find their piece</a></div>
 	</section>
 
@@ -125,14 +127,20 @@
 	.rh-home :global(.rj-bestsellers-track) { --rj-track-gap: 24px; }
 	.rj-home.rh-home :global(.rj-bestsellers .rj-tile--md), .rh-home :global(.rj-bestsellers-skeleton) { width: calc((100% - 96px) / 5); }
 	.rh-home :global(.rj-arrow-button), .rh-home :global(.rj-bestsellers-playback) { min-width: 44px; min-height: 44px; }
-	.rh-bridal { display: grid; grid-template-columns: 1.08fr 1fr; align-items: center; padding-top: 24px; padding-bottom: 72px; gap: 8%; }
-	.rh-bridal-image { height: clamp(470px, 43vw, 720px); overflow: hidden; background: #eeeae1; }
+	.rh-bridal { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; padding-top: 0; padding-bottom: 56px; gap: 0; }
+	.rh-bridal-image { position: relative; min-height: clamp(420px, 29vw, 520px); overflow: hidden; background: #eeeae1; }
+	.rh-bridal-image picture { position: absolute; inset: 0; }
 	.rh-bridal-image picture, .rh-bridal-image img { display: block; width: 100%; height: 100%; }
 	.rh-bridal-image img { object-fit: cover; object-position: center 42%; }
-	.rh-bridal-copy { padding-right: 8%; }
-	.rj-home.rh-home .rh-bridal h2, .rj-home.rh-home .rh-gift-banner h2 { font-size: clamp(40px, 4vw, 66px); line-height: 1.15; }
-	.rh-bridal-copy > p:not(.rh-eyebrow) { max-width: 370px; margin: 24px 0 30px; color: var(--rh-muted); font-size: 16px; line-height: 1.8; }
-	.rh-bridal-copy .rh-text-link { display: flex; margin-top: 14px; }
+	.rh-bridal-copy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding: 36px clamp(28px, 3.4vw, 64px); border: 1px solid var(--rh-rule); border-left: 0; background: var(--rj-cream, #faf6ea); }
+	.rj-home.rh-home .rh-bridal h2 { color: var(--rj-ink, #404040); font-size: clamp(38px, 3.4vw, 58px); line-height: 1.12; }
+	.rh-bridal h2 em { color: #987425; }
+	.rj-home.rh-home .rh-gift-banner h2 { font-size: clamp(40px, 4vw, 66px); line-height: 1.15; }
+	.rh-bridal-copy > p:not(.rh-eyebrow) { max-width: 460px; margin: 20px 0 26px; color: var(--rj-ink-2, #606060); font-size: 16px; line-height: 1.7; }
+	.rh-bridal-actions { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+	.rh-bridal .rh-button { gap: 16px; border-color: var(--rj-gold, #cca646); background: var(--rj-gold, #cca646); color: #252821 !important; }
+	.rh-bridal .rh-button:hover { background: #bd973b; }
+	.rh-bridal-copy .rh-text-link { margin: 0; text-decoration-color: #987425; }
 	.rh-gift-banner { position: relative; display: flex; min-height: 520px; height: clamp(520px, 41vw, 720px); align-items: center; overflow: hidden; background: #eee9e1; }
 	.rh-gift-banner picture, .rh-gift-banner img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 	.rh-gift-banner img { object-fit: cover; object-position: center; }
@@ -143,10 +151,10 @@
 	.rh-review figcaption { color: var(--rh-muted); font-size: 12px; line-height: 1.6; }
 	.rh-review figcaption span { margin-inline: 8px; }
 	.rh-review figcaption a { text-underline-offset: 4px; }
-	.rh-custom { padding-block: 70px; background: #f5f5f1; }
+	.rh-custom { padding-block: 70px; border-block: 1px solid #e5dac6; background: #f6f1e7 url('/ryans-jewels/home/trust-texture.svg') center / 1600px 600px repeat; }
 	.rh-custom .rh-section-heading > p:last-child { margin-top: 18px; color: var(--rh-muted); font-size: 16px; line-height: 1.7; }
 	.rh-home :global(.rj-enq) { padding-block: 0; background: transparent; }
-	.rh-home :global(.rj-enq-inner) { display: block; border: 0; background: transparent; }
+	.rh-home :global(.rj-enq-inner) { display: block; padding-top: 0; border: 0; background: transparent; }
 	.rh-home :global(.rj-enq-story) { display: none; }
 	.rh-home :global(.rj-enq-story > .rj-enq-eyebrow), .rh-home :global(.rj-enq-story > h2), .rh-home :global(.rj-enq-intro), .rh-home :global(.rj-enq-process), .rh-home :global(.rj-enq-call) { display: none; }
 	.rh-home :global(.rj-enq-store) { height: 100%; max-height: 410px; margin: 0; object-fit: cover; }
@@ -162,9 +170,9 @@
 		.rh-section { padding-block: 64px; }
 		.rh-assurances a { gap: 8px; font-size: 12px; }
 		.rh-picks { padding-top: 0; }
-		.rh-bridal { gap: 6%; padding-top: 10px; }
-		.rh-bridal-copy { padding-right: 0; }
-		.rh-bridal-image { height: 470px; }
+		.rh-bridal { padding-top: 0; padding-bottom: 48px; }
+		.rh-bridal-copy { padding: 28px; }
+		.rh-bridal-image { min-height: 440px; }
 		.rh-gift-copy { width: 48%; }
 		.rh-home :global(.rj-enq-inner) { gap: 5%; }
 	}
@@ -172,9 +180,9 @@
 		.rh-assurances { grid-template-columns: 1fr; padding-block: 18px; }
 		.rh-assurances a { min-height: 28px; font-size: 13px; }
 		.rh-assurances a:not(:first-child) { display: none; }
-		.rh-bridal { gap: 28px; grid-template-columns: 1fr; }
-		.rh-bridal-image { height: 500px; }
-		.rh-bridal-copy { padding-block: 4px 10px; }
+		.rh-bridal { grid-template-columns: 1fr; }
+		.rh-bridal-image { min-height: 0; height: clamp(300px, 62vw, 420px); }
+		.rh-bridal-copy { padding: 32px; border-left: 1px solid var(--rh-rule); border-top: 0; }
 		.rh-bridal-copy > p:not(.rh-eyebrow) { max-width: none; }
 		.rh-home :global(.rj-enq-inner) { grid-template-columns: 1fr; }
 		.rh-home :global(.rj-enq-story) { display: none; }
@@ -189,8 +197,11 @@
 		.rj-home.rh-home h2 { font-size: 29px; }
 		.rh-picks { padding-top: 0; }
 		.rh-bridal { padding-top: 0; padding-bottom: 40px; }
-		.rh-bridal-image { height: 440px; }
-		.rj-home.rh-home .rh-bridal h2, .rj-home.rh-home .rh-gift-banner h2 { font-size: 42px; }
+		.rh-bridal-copy { padding: 28px 24px; }
+		.rj-home.rh-home .rh-bridal h2 { font-size: clamp(36px, 8.5vw, 44px); }
+		.rh-bridal-copy > p:not(.rh-eyebrow) { margin-block: 18px 22px; font-size: 15px; }
+		.rh-bridal-actions { gap: 8px 20px; }
+		.rj-home.rh-home .rh-gift-banner h2 { font-size: 42px; }
 		.rh-gift-banner { display: block; min-height: 0; height: auto; }
 		.rh-gift-banner picture, .rh-gift-banner img { position: relative; height: 290px; }
 		.rh-gift-banner img { object-position: center; }

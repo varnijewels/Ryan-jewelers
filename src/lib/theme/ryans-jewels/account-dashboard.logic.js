@@ -12,8 +12,8 @@ export function deliveredOrderCount(orders) {
 export function filterDashboardOrders(orders, status = 'all', search = '') {
 	const query = search.trim().toLowerCase()
 	return dashboardOrderItems(orders).filter((order) => {
-		const matchesStatus = status === 'all' || String(order.status || '').toLowerCase() === status
-		const searchable = [order.orderNo, order.parentOrderNo, ...(/** @type {any[]} */ (order.lineItems || [])).map((item) => item.title)].filter(Boolean).join(' ').toLowerCase()
+		const matchesStatus = status === 'all' || dashboardOrderStatus(order.status) === status
+		const searchable = [order.orderNo, order.parentOrderNo, order.id, ...(/** @type {any[]} */ (order.lineItems || [])).map((item) => item.title)].filter(Boolean).join(' ').toLowerCase()
 		return matchesStatus && (!query || searchable.includes(query))
 	})
 }

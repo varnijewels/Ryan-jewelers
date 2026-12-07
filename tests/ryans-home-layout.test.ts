@@ -48,3 +48,15 @@ it('keeps the existing Instagram section last on the homepage, after FAQ, even w
 	expect(within(social).getAllByRole('article')).toHaveLength(10)
 	expect(within(social).getByRole('link', { name: /Follow on Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/ryan.jewelers/')
 })
+
+it('places diamond shapes between Love Boldly and the custom ring panel and uses the real FAQ logo', () => {
+	render(Homepage, { loading: true })
+	const love = document.querySelector('.rh-love-banner')!
+	const shapes = screen.getByRole('region', { name: /A shape that speaks/ })
+	const bridal = document.getElementById('rh-bridal-title')!.closest('section')!
+	expect(love.nextElementSibling).toBe(shapes)
+	expect(shapes.nextElementSibling).toBe(bridal)
+	expect(within(bridal).getByRole('link', { name: 'Create your ring' })).toHaveAttribute('href', '/ring-builder')
+	const faq = screen.getByRole('region', { name: /Good questions/ })
+	expect(within(faq).getByRole('img', { name: 'Ryan Jewelers' })).toHaveAttribute('src', '/ryans-jewels/navigation/tablet-menu-logo.png')
+})
