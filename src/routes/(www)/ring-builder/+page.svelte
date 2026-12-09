@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { page } from '$app/state'
 	import RjRingBuilder from '$lib/theme/ryans-jewels/RjRingBuilder.svelte'
+	let { data } = $props()
 </script>
 
 <svelte:head>
@@ -8,4 +10,4 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<RjRingBuilder />
+{#key page.url.href}<RjRingBuilder catalogue={data.catalogue} />{/key}

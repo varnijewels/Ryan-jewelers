@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
+export type RingView = 'perspective' | 'front' | 'side' | 'top'
+
 export type Ring3DOptions = {
 	style: number
 	side: number
@@ -198,8 +200,8 @@ export function createRingModel(options: Ring3DOptions) {
 		}
 	}
 	if (!options.side && !options.crown) smallDiamondGeometry.dispose()
-	ring.rotation.x = 1.25
-	ring.position.y = -.65
+	ring.rotation.set(.12, .25, -.12)
+	ring.position.y = .03
 	return ring
 }
 
@@ -233,14 +235,14 @@ export function createRingViewer(host: HTMLElement, onUnavailable: () => void, o
 
 	const scene = new THREE.Scene()
 	const camera = new THREE.PerspectiveCamera(32, 1, .1, 50)
-	camera.position.set(1.5, 2.2, 3.4)
+	camera.position.set(2.4, 1.8, 4.2)
 	const controls = new OrbitControls(camera, canvas)
 	// Ordinary wheel input scrolls the page; pinch gestures still zoom the model.
 	const wheelZoom = (event: WheelEvent) => { controls.enableZoom = event.ctrlKey }
 	const touchZoom = (event: PointerEvent) => { controls.enableZoom = event.pointerType === 'touch' }
 	canvas.addEventListener('wheel', wheelZoom, { capture: true, passive: true })
 	canvas.addEventListener('pointerdown', touchZoom, { capture: true, passive: true })
-	controls.target.set(0, -.55, .3)
+	controls.target.set(0, .2, 0)
 	const initialDistance = camera.position.distanceTo(controls.target)
 	controls.enablePan = false
 	controls.enableDamping = true
@@ -329,6 +331,7 @@ export function createRingViewer(host: HTMLElement, onUnavailable: () => void, o
 	canvas.addEventListener('keydown', keydown)
 	canvas.addEventListener('webglcontextlost', contextLost)
 	let lastReset = 0
+	let lastView: RingView = 'perspective'
 	return {
 		update(options: Ring3DOptions) {
 			if (model) { scene.remove(model); disposeRingModel(model) }
@@ -336,7 +339,14 @@ export function createRingViewer(host: HTMLElement, onUnavailable: () => void, o
 			scene.add(model)
 			requestRender()
 		},
-		setView(zoom: number, reset: number) {
+		setView(zoom: number, reset: number, view: RingView = 'perspective') {
+			if (view !== lastView) {
+				const direction = view === 'front' ? new THREE.Vector3(0, .15, 1) : view === 'side' ? new THREE.Vector3(1, .15, 0) : view === 'top' ? new THREE.Vector3(0, 1, .001) : new THREE.Vector3(2.4, 1.6, 4.2)
+				camera.position.copy(direction.setLength(initialDistance).add(controls.target))
+				controls.update()
+				controls.saveState()
+				lastView = view
+			}
 			if (lastReset !== reset) { resetView(); lastReset = reset }
 			camera.position.sub(controls.target).setLength(initialDistance / zoom).add(controls.target)
 			controls.update()

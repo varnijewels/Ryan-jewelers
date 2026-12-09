@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/svelte'
 import { Mesh, MeshPhysicalMaterial } from 'three'
-import { createDiamondGeometry, createRingModel, disposeRingModel, type Ring3DOptions } from '../src/lib/theme/ryans-jewels/ring-3d'
+import { createDiamondGeometry, createRingModel, disposeRingModel, type Ring3DOptions } from '../src/lib/theme/ryans-jewels/ring-3d.js'
 import RjRingPreview from '../src/lib/theme/ryans-jewels/RjRingPreview.svelte'
 
 const defaults: Ring3DOptions = { style: 0, side: 0, crown: 0, shape: 'Round', carat: 1, metal: 'White gold' }

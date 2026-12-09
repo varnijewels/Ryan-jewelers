@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
-	import type { Ring3DOptions, RingViewer } from './ring-3d.js'
+	import type { Ring3DOptions, RingViewer, RingView } from './ring-3d.js'
 
-	let { options, zoom, resetKey, poster, onzoom }: {
+	let { options, zoom, resetKey, poster, onzoom, view = 'perspective' }: {
+		view?: RingView
 		options: Ring3DOptions
 		zoom: number
 		resetKey: number
@@ -33,7 +34,7 @@
 	})
 
 	$effect(() => { viewer?.update(options) })
-	$effect(() => { viewer?.setView(zoom, resetKey) })
+	$effect(() => { viewer?.setView(zoom, resetKey, view) })
 </script>
 
 <div class="ring-preview" class:ready={viewer !== null}>

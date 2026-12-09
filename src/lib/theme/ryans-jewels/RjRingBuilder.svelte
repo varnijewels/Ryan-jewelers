@@ -1,661 +1,546 @@
 <script lang="ts">
-	import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleDot, ClipboardCheck, Download, Gem, Info, Minus, Palette, PencilLine, Plus, RotateCcw, Ruler } from '@lucide/svelte'
-	import { tick } from 'svelte'
+	import { ArrowLeft, ArrowRight, Check, Copy, Download, Link, Minus, Plus, RotateCcw, Ruler, Save, SlidersHorizontal, X } from '@lucide/svelte'
+	import { onMount, tick, untrack } from 'svelte'
 	import { page } from '$app/state'
 	import { Button } from '$lib/components/ui/button/index.js'
 	import Input from '$lib/components/ui/input/input.svelte'
 	import * as Dialog from '$lib/components/ui/dialog/index.js'
 	import * as Select from '$lib/components/ui/select/index.js'
+	import { enquiryService } from '$lib/core/services/index.js'
 	import RjRingPreview from './RjRingPreview.svelte'
-
-	const steps = ['Setting', 'Diamond', 'Metal', 'Personalise', 'Review']
-	const stepIcons = [CircleDot, Gem, Palette, PencilLine, ClipboardCheck]
-	const titles = [
-		'Choose a setting',
-		'Choose a diamond',
-		'Choose your metal',
-		'Size & engraving',
-		'Review your design',
-	]
-	const descriptions = [
-		'Select the band, side detail and centre setting.',
-		'Choose the shape and weight of your centre diamond.',
-		'Compare gold colours and choose the purity.',
-		'Choose a US ring size and an optional engraving.',
-		'Check each selection before saving your design.',
-	]
-	const styles = [
-		{ name: 'Classic', detail: 'A timeless, clean band', price: 430 },
-		{ name: 'Cathedral', detail: 'An elegantly raised centre', price: 490 },
-		{ name: 'Twist', detail: 'Two beautifully woven lines', price: 550 },
-		{
-			name: 'Split shank',
-			detail: 'A graceful, open silhouette',
-			price: 590,
-		},
-		{ name: 'Double band', detail: 'A little more presence', price: 650 },
-		{ name: 'Pinched', detail: 'Soft lines, a tapered finish', price: 490 },
-	]
-	const sides = [
-		{ name: 'Plain', price: 0 },
-		{ name: 'Pavé', price: 180 },
-		{ name: 'Prong', price: 220 },
-		{ name: 'Channel', price: 160 },
-	]
-	const crowns = [
-		{ name: 'Solitaire', price: 0 },
-		{ name: 'Hidden halo', price: 120 },
-		{ name: 'Halo', price: 260 },
-	]
-	const shapes = ['Round', 'Oval', 'Emerald', 'Radiant', 'Pear', 'Princess', 'Cushion', 'Marquise', 'Heart']
-	const carats = [
-		{ size: '0.50', price: 420 },
-		{ size: '0.75', price: 620 },
-		{ size: '1.00', price: 850 },
-		{ size: '1.50', price: 1250 },
-		{ size: '2.00', price: 1750 },
-		{ size: '3.00', price: 2750 },
-	]
-	const metals = ['White gold', 'Yellow gold', 'Rose gold']
-	const sizes = Array.from({ length: 21 }, (_, index) => String(3 + index * 0.5))
-	const defaults = { style: 0, side: 0, crown: 0, shape: 'Round', carat: 2, metal: 'White gold', purity: '14K', size: '6', engraving: '', origin: 'Lab grown' }
-	const initial = { ...defaults, origin: page.url.searchParams.get('origin') === 'natural' ? 'Natural' : 'Lab grown', shape: shapes.includes(page.url.searchParams.get('shape') || '') ? page.url.searchParams.get('shape')! : defaults.shape }
+	import RjBuilderDiamonds from './RjBuilderDiamonds.svelte'
+	import { catalogueRingFromProduct } from './ring-builder-catalog.js'
+	import { crowns, defaults, designFromUrl, designSummary, designText, draftKey, draftSchema, diamondCarat, metals, readDesign, shapeImage, shapes, sides, sizes, styleImage, styles } from './ring-builder-model.js'
+	import type { RingView } from './ring-3d.js'
+	let { catalogue: catalogueProp = null }: { catalogue?: any } = $props()
+	const catalogue = untrack(() => catalogueProp)
+	const params = page.url.searchParams
+	const initial = designFromUrl(params)
+	if (catalogue?.selectedRing) {
+		initial.catalogueRing = catalogue.selectedRing
+		if (!params.has('design') && !params.has('shape')) initial.shape = shapes.find(shape => shape.toLowerCase() === catalogue.selectedRing.shape.toLowerCase()) || initial.shape
+		if (!params.has('design') && sizes.includes(catalogue.selectedRing.size)) initial.size = catalogue.selectedRing.size
+	} else if (catalogue?.selectionError) delete initial.catalogueRing
+	let shared = false
+	try { shared = !!params.get('design') && params.get('design')!.length <= 6000 && !!readDesign(JSON.parse(params.get('design')!)) } catch { /* Invalid links use the normal entry point. */ }
 	let selection = $state({ ...initial })
-	let step = $state(page.url.searchParams.get('step') === 'diamond' ? 1 : 0)
-	let zoom = $state(1)
+	let stage = $state(catalogue?.selectionError ? 0 : shared ? 2 : params.get('step') === 'diamond' || initial.catalogueRing ? 1 : 0)
+	let settingChosen = $state(!catalogue?.selectionError && (shared || !!initial.catalogueRing))
+	let diamondChosen = $state(shared && !catalogue?.selectionError)
+	let settingDetail = $state(false)
+	let galleryMode = $state(catalogue ? 'catalogue' : 'studio')
+	let catalogueItems = $state<any[]>(catalogue?.rings || [])
+	let catalogueCount = $state(catalogue?.count || 0)
+	let cataloguePage = $state(catalogue?.page || 1)
+	let cataloguePages = $state(catalogue?.totalPages || 0)
+	let catalogueSearch = $state(params.get('ringSearch') || '')
+	let catalogueLoading = $state(false)
+	let catalogueError = $state(catalogue?.error || '')
+	let styleFilter = $state('all')
+	let sort = $state('featured')
+	let search = $state('')
 	let livePreview = $state(true)
+	let view = $state<RingView>('perspective')
+	let zoom = $state(1)
 	let previewReset = $state(0)
+	let status = $state(catalogue?.selectionError || '')
 	let resetOpen = $state(false)
 	let sizeGuideOpen = $state(false)
-	let status = $state('')
-
-	// shortcut: estimates illustrate the UI; replace with validated quotes before selling.
-	const settingEstimate = $derived(
-		styles[selection.style].price + sides[selection.side].price + crowns[selection.crown].price + (selection.purity === '18K' ? 210 : 0),
-	)
-	const estimate = $derived(settingEstimate + carats[selection.carat].price)
-	const summary = $derived([
-		{ label: 'Setting', value: `${styles[selection.style].name} · ${sides[selection.side].name} · ${crowns[selection.crown].name}`, step: 0 },
-		{ label: 'Diamond', value: `${selection.shape} · ${carats[selection.carat].size} ct · ${selection.origin}`, step: 1 },
-		{ label: 'Metal', value: `${selection.purity} ${selection.metal.toLowerCase()}`, step: 2 },
-		{ label: 'Ring size', value: `US ${selection.size}`, step: 3 },
-		{ label: 'Engraving', value: selection.engraving || 'No engraving', step: 3 },
-	])
-	const stepDetails = $derived([styles[selection.style].name, `${selection.shape} · ${carats[selection.carat].size} ct`, `${selection.purity} ${selection.metal.toLowerCase()}`, `US ${selection.size}${selection.engraving ? ' · Engraved' : ''}`, 'Save your design'])
-	const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
-	const estimateLabel = $derived(selection.origin === 'Natural' ? 'Quote required' : money(estimate))
-	const shapeImage = (shape: string) => shape === 'Heart'
-		? '/ryans-jewels/product/customizer/heart.svg'
-		: `/ryans-jewels/diamonds/${shape.toLowerCase()}.jpg`
-
-	const styleImage = (name: string) => `/ryans-jewels/ring-builder/options/realistic/${name.toLowerCase().replaceAll(' ', '-')}.webp`
-
-	async function goToStep(index: number) {
-		step = index
-		status = ''
+	let shareOpen = $state(false)
+	let shareUrl = $state('')
+	let copyStatus = $state('')
+	let quoteOpen = $state(false)
+	let quoteLoading = $state(false)
+	let quoteSent = $state(false)
+	let quoteError = $state('')
+	let name = $state('')
+	let email = $state('')
+	let phone = $state('')
+	const summary = $derived(designSummary(selection))
+	const steps = ['Setting', 'Diamond', 'Complete ring']
+	const stepDetails = $derived([settingChosen ? selection.catalogueRing?.sku || `${styles[selection.style].name} · ${selection.purity} ${selection.metal.toLowerCase()}` : 'Choose your starting style', diamondChosen ? `${selection.shape} · ${diamondCarat(selection)} ct` : 'Find your centre stone', 'Personalise & review'])
+	const gallery = $derived.by(() => {
+		const results = styles.map((style, index) => ({ ...style, index })).filter(style =>
+			(styleFilter === 'all' || style.group === styleFilter) &&
+			`${style.name} ${style.detail}`.toLowerCase().includes(search.trim().toLowerCase()))
+		return sort === 'featured' ? results : results.sort((a, b) => a.name.localeCompare(b.name))
+	})
+	onMount(() => {
+		if (['design', 'shape', 'origin', 'step', 'product', 'variant', 'ringSearch', 'ringPage'].some(key => params.has(key))) return
+		try {
+			const saved = localStorage.getItem(draftKey)
+			if (!saved) return
+			const parsed = draftSchema.safeParse(JSON.parse(saved))
+			if (!parsed.success) return
+			selection = parsed.data.design
+			stage = parsed.data.stage
+			settingChosen = parsed.data.settingChosen
+			diamondChosen = parsed.data.diamondChosen
+			settingDetail = settingChosen && stage === 0 && !selection.catalogueRing
+			if (selection.catalogueRing) galleryMode = 'catalogue'
+			status = 'Your saved design has been restored.'
+		} catch { /* A blocked or invalid local draft must not prevent designing. */ }
+	})
+	async function focusStep() {
 		await tick()
 		const heading = document.getElementById('rb-step-heading')
 		heading?.focus({ preventScroll: true })
 		heading?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 	}
-
-	function reset() {
-		selection = { ...defaults }
-		zoom = 1
-		previewReset += 1
-		resetOpen = false
-		goToStep(0)
+	function goToStage(index: number) {
+		if (index === 2 && (!settingChosen || !diamondChosen)) return
+		if (index === 2 && !readDesign(selection)) { status = 'Check the minimum and maximum values in your diamond preferences.'; stage = 1; focusStep(); return }
+		stage = index
+		if (index === 0) { settingDetail = settingChosen && !selection.catalogueRing; if (selection.catalogueRing) galleryMode = 'catalogue' }
+		status = ''
+		focusStep()
 	}
-
+	function showSetting(index: number) {
+		selection.style = index
+		settingDetail = true
+		status = ''
+		focusStep()
+	}
+	function createFromScratch() { delete selection.catalogueRing; settingChosen = false; galleryMode = 'studio'; settingDetail = false; stage = 0; focusStep() }
+	function chooseCatalogueRing(product: any, variant?: any) {
+		const ring = catalogueRingFromProduct(product, variant)
+		if (!ring) return
+		const parsed = readDesign({ ...selection, catalogueRing: ring })
+		if (!parsed) { status = 'This ring could not be opened. Please try its product page.'; return }
+		selection = parsed
+		if (!diamondChosen && !params.has('shape')) selection.shape = shapes.find(shape => shape.toLowerCase() === ring.shape.toLowerCase()) || selection.shape
+		if (sizes.includes(ring.size)) selection.size = ring.size
+		settingChosen = true
+		goToStage(diamondChosen ? 2 : 1)
+	}
+	async function loadCatalogue(nextPage = 1, event?: SubmitEvent) {
+		event?.preventDefault()
+		if (catalogueLoading) return
+		catalogueLoading = true; catalogueError = ''
+		try {
+			const query = new URLSearchParams({ categories: 'rings', page: String(nextPage), search: catalogueSearch.trim().slice(0, 120) })
+			const response = await fetch(`/api/ms/products?${query}`, { headers: { 'x-litekart-store': page.data?.store?.id || '' } })
+			if (!response.ok) throw new Error('Catalogue unavailable')
+			const result = await response.json()
+			if (!Array.isArray(result.hits)) throw new Error('Invalid catalogue response')
+			catalogueItems = result.hits; catalogueCount = result.totalHits || result.estimatedTotalHits || 0
+			cataloguePages = result.totalPages || 0; cataloguePage = nextPage
+		} catch { catalogueError = 'We could not load the ring catalogue. Please try again.' }
+		finally { catalogueLoading = false }
+	}
+	function removeChoice(kind: 'setting' | 'diamond') {
+		if (kind === 'setting') { settingChosen = false; delete selection.catalogueRing; settingDetail = false; galleryMode = catalogue ? 'catalogue' : 'studio' }
+		else diamondChosen = false
+		goToStage(kind === 'setting' ? 0 : 1)
+	}
+	function chooseSetting() { settingChosen = true; goToStage(diamondChosen ? 2 : 1) }
+	function chooseDiamond() { diamondChosen = true; goToStage(settingChosen ? 2 : 0) }
+	function saveDesign() {
+		if (!readDesign(selection)) { status = 'Check your diamond preference ranges before saving.'; return }
+		try {
+			localStorage.setItem(draftKey, JSON.stringify({ design: selection, stage, settingChosen, diamondChosen }))
+			status = 'Design saved on this device. You can return to it later.'
+		} catch { status = 'This browser could not save your design. Download a copy instead.' }
+	}
+	function reset() {
+		try { localStorage.removeItem(draftKey) } catch { /* Reset the current design even if storage is unavailable. */ }
+		selection = { ...defaults }
+		settingChosen = false
+		diamondChosen = false
+		settingDetail = false
+		galleryMode = catalogue ? 'catalogue' : 'studio'
+		styleFilter = 'all'; sort = 'featured'; search = ''
+		zoom = 1; view = 'perspective'; previewReset += 1
+		resetOpen = false
+		goToStage(0)
+	}
 	function downloadDesign() {
 		try {
-			const content = [
-				'RYAN JEWELERS — YOUR RING DESIGN',
-				'',
-				...summary.map((item) => `${item.label}: ${item.value}`),
-				'',
-				`Illustrative estimate: ${estimateLabel}`,
-				'Final design, availability and price are confirmed by Ryan Jewelers.',
-			].join('\n')
-			const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
+			const url = URL.createObjectURL(new Blob([designText(selection)], { type: 'text/plain;charset=utf-8' }))
 			const link = document.createElement('a')
-			link.href = url
-			link.download = 'ryan-jewelers-ring-design.txt'
-			link.click()
+			link.href = url; link.download = 'ryan-jewelers-ring-design.txt'; link.click()
 			URL.revokeObjectURL(url)
 			status = 'Your design summary has been downloaded.'
-		} catch {
-			status = 'Your design could not be downloaded. Please try again.'
-		}
+		} catch { status = 'Your design could not be downloaded. Please try again.' }
+	}
+	function shareDesign() {
+		const url = new URL('/ring-builder', window.location.origin)
+		url.searchParams.set('design', JSON.stringify(selection))
+		shareUrl = url.toString(); copyStatus = ''; shareOpen = true
+	}
+	async function copyLink() {
+		try { await navigator.clipboard.writeText(shareUrl); copyStatus = 'Link copied.' }
+		catch { copyStatus = 'Select and copy the link above to share your design.' }
+	}
+	function openQuote() { quoteError = ''; quoteSent = false; quoteOpen = true }
+	async function requestQuote(event: SubmitEvent) {
+		event.preventDefault()
+		if (quoteLoading || quoteSent) return
+		if (!settingChosen || !diamondChosen || !readDesign(selection)) { quoteError = 'Complete your ring and diamond preferences first.'; return }
+		if (name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { quoteError = 'Enter your name and a valid email address.'; return }
+		quoteLoading = true; quoteError = ''
+		try {
+			await enquiryService.create({ name: name.trim(), email: email.trim(), phone: phone.trim(), productId: selection.catalogueRing?.id || '', message: designText(selection) + (selection.catalogueRing?.variantId ? `\nSelected catalogue variant: ${selection.catalogueRing.variantId}` : '') })
+			quoteSent = true
+		} catch { quoteError = 'We could not send your design. Please try again. Your selections are still here.' }
+		finally { quoteLoading = false }
 	}
 </script>
-
 <section class="rb-studio" aria-labelledby="rb-title">
 	<header class="rb-header">
-		<div class="rb-heading">
-			<a class="rb-return" href="/products" aria-label="Back to jewellery"><ArrowLeft size={19} aria-hidden="true" /></a>
-			<div><p class="rb-eyebrow">RYAN JEWELERS</p><h1 id="rb-title">Design your ring</h1></div>
-		</div>
-		<div class="rb-header-actions">
-			<a class="rb-header-help" href="/contact-us">Talk to a jewellery expert <ArrowRight size={14} aria-hidden="true" /></a>
-			<Button variant="ghost" class="rb-reset" title="Start over" onclick={() => (resetOpen = true)}><RotateCcw size={14} aria-hidden="true" /> Start over</Button>
-		</div>
+		<div><a class="rb-return" href="/products"><ArrowLeft size={14} /> Back to jewellery</a><p class="rb-eyebrow">The Ryan Ring Studio</p><h1 id="rb-title">Create your ring</h1><p class="rb-intro">Choose a ring, find your diamond, and make it personal.</p></div>
+		<div class="rb-header-actions"><button type="button" onclick={saveDesign}><Save size={15} /> Save design</button><button type="button" onclick={() => resetOpen = true}><RotateCcw size={14} /> Start over</button></div>
 	</header>
-
-	<div class="rb-workspace">
-		<nav class="rb-progress" aria-label="Ring design steps">
-			<p class="rb-progress-label">Your design</p>
-			<ol>
-				{#each steps as label, index}
-					{@const StepIcon = stepIcons[index]}
-					<li class:current={step === index} class:complete={step > index}>
-						<button type="button" aria-current={step === index ? 'step' : undefined} onclick={() => goToStep(index)} aria-label={`Step ${index + 1}: ${label}`}>
-							<span class="rb-step-icon" aria-hidden="true">{#if step > index}<Check size={18} strokeWidth={1.6} />{:else}<StepIcon size={18} strokeWidth={1.5} />{/if}</span>
-							<span class="rb-step-copy"><span>{label}</span><small>{stepDetails[index]}</small></span>
-						</button>
-					</li>
-				{/each}
-			</ol>
-			<div class="rb-rail-note"><button type="button" aria-label="Open ring size guide" onclick={() => (sizeGuideOpen = true)}><Ruler size={18} strokeWidth={1.5} aria-hidden="true" /><span><b>Size guide</b><small>Find your fit</small></span><ArrowRight size={13} aria-hidden="true" /></button></div>
-		</nav>
-
-		<div class="rb-preview-column">
-			<div class="rb-preview-top">
-				<div><p>YOUR RING</p><h2>{selection.shape} {crowns[selection.crown].name.toLowerCase()}</h2></div>
-				<span class="rb-view-label">{livePreview ? '360° LIVE PREVIEW' : 'STYLE REFERENCE'}</span>
-			</div>
-			<div class="rb-canvas">
-				{#if livePreview}
-					<RjRingPreview
-						options={{ style: selection.style, side: selection.side, crown: selection.crown, shape: selection.shape, carat: Number(carats[selection.carat].size), metal: selection.metal }}
-						{zoom}
-						onzoom={(value) => (zoom = value)}
-						resetKey={previewReset}
-						poster={styleImage(styles[selection.style].name)}
-					/>
-				{:else}
-					<img class="rb-style-reference" src={styleImage(styles[selection.style].name)} alt={`${styles[selection.style].name} band style reference`} width="480" height="480" />
-				{/if}
-			</div>
-			<div class="rb-viewer-tools">
-				<div class="rb-preview-mode" aria-label="Ring preview mode">
-					<button type="button" aria-pressed={livePreview} onclick={() => (livePreview = true)}><RotateCcw size={13} aria-hidden="true" />360° preview</button>
-					<button type="button" aria-pressed={!livePreview} onclick={() => (livePreview = false)}>Style reference</button>
-				</div>
-				{#if livePreview}<div class="rb-view-tools" aria-label="Preview zoom">
-					<button type="button" aria-label="Zoom out" disabled={zoom <= .7} onclick={() => (zoom = Math.max(.7, zoom - 0.2))}><Minus size={15} aria-hidden="true" /></button>
-					<button type="button" aria-label="Reset 3D view" onclick={() => { zoom = 1; previewReset += 1 }}><RotateCcw size={14} aria-hidden="true" /></button>
-					<button type="button" aria-label="Zoom in" disabled={zoom >= 1.8} onclick={() => (zoom = Math.min(1.8, zoom + 0.2))}><Plus size={15} aria-hidden="true" /></button>
-				</div>{/if}
-			</div>
-			<div class="rb-preview-caption"><span>{styles[selection.style].name} band</span><span><b>{carats[selection.carat].size} ct</b><i aria-hidden="true"></i>{selection.purity} {selection.metal.toLowerCase()}</span></div>
-			<p class="rb-reference-note">{livePreview ? '3D visualisation. Final proportions are confirmed with your design.' : 'Illustrative style reference. Your selected diamond and metal are shown in the 360° preview.'}</p>
+	<nav class="rb-progress" aria-label="Ring design steps"><ol>{#each steps as label, index}
+		<li class:current={stage === index} class:complete={index === 0 ? settingChosen : index === 1 ? diamondChosen : false}><button type="button" aria-label={`Step ${index + 1}: ${label}`} aria-current={stage === index ? 'step' : undefined} disabled={index === 2 && (!settingChosen || !diamondChosen)} onclick={() => goToStage(index)}><span class="rb-step-number" aria-hidden="true">{#if index === 0 && settingChosen || index === 1 && diamondChosen}<Check size={17} />{:else}0{index + 1}{/if}</span><span class="rb-step-copy"><b>{label}</b><small>{stepDetails[index]}</small></span>{#if index < 2}<ArrowRight class="rb-step-arrow" size={16} aria-hidden="true" />{/if}</button></li>
+	{/each}</ol></nav>
+	{#if settingChosen || diamondChosen}<div class="rb-selections" aria-label="Your selected design">{#if settingChosen}<article><img src={selection.catalogueRing?.image || styleImage(selection.style)} alt="" width="64" height="64" /><div><small><Check size={13} aria-hidden="true" />Your setting</small><strong>{selection.catalogueRing?.title || `${styles[selection.style].name} · ${selection.purity} ${selection.metal.toLowerCase()}`}</strong><span><button type="button" onclick={() => goToStage(0)}>Change setting</button><button type="button" onclick={() => removeChoice('setting')}>Remove setting</button></span></div></article>{/if}{#if diamondChosen}<article><img src={shapeImage(selection.shape)} alt="" width="64" height="64" /><div><small><Check size={13} aria-hidden="true" />Your diamond request</small><strong>{diamondCarat(selection)} ct {selection.shape} · {selection.origin}</strong><span><button type="button" onclick={() => goToStage(1)}>Change diamond</button><button type="button" onclick={() => removeChoice('diamond')}>Remove diamond</button></span></div></article>{/if}</div>{/if}
+	<p class="rb-status" role="status">{status}</p>
+	{#if stage === 1}
+		<RjBuilderDiamonds bind:selection onChoose={chooseDiamond} />
+	{:else if stage === 0 && !settingDetail && galleryMode === 'catalogue'}
+		<div class="rb-catalogue-heading"><div><h2 id="rb-step-heading" tabindex="-1">Choose a ring from our catalogue</h2><p>Select a ring to customise its diamond.</p></div><button type="button" class="rb-text-link" onclick={createFromScratch}>Create from scratch <ArrowRight size={15} /></button></div>
+		<div class="rb-catalogue-toolbar"><span>{catalogueCount} rings</span><form onsubmit={event => loadCatalogue(1, event)}><Input class="rb-catalogue-search" aria-label="Search ring catalogue" bind:value={catalogueSearch} placeholder="Search rings, style or SKU" /><Button class="rb-catalogue-search-button" type="submit" disabled={catalogueLoading}>{catalogueLoading ? 'Searching…' : 'Search'}</Button></form><button type="button" class="rb-text-link" onclick={() => goToStage(1)}>Start with a diamond <ArrowRight size={15} /></button></div>
+		{#if catalogueError}<div class="rb-catalogue-error" role="alert"><p>{catalogueError}</p><Button variant="outline" disabled={catalogueLoading} onclick={() => loadCatalogue(cataloguePage)}>Try again</Button></div>{/if}
+		<div class="rb-real-catalogue" aria-busy={catalogueLoading}>{#each catalogueItems as product (product.id)}{@const ring = catalogueRingFromProduct(product)}{#if ring}<button type="button" class="rb-catalogue-item" aria-label={`Customise ${ring.title}`} onclick={() => chooseCatalogueRing(product)}><img src={ring.image} alt={ring.title} width="480" height="480" loading="lazy" /><span class="rb-catalogue-title">{ring.title}</span><span class="rb-catalogue-meta">{[ring.purity, ring.metal].filter(Boolean).join(' ')} · {ring.sku}</span><span class="rb-catalogue-choose">Use this ring <ArrowRight size={14} /></span></button>{/if}{/each}</div>
+		{#if !catalogueItems.length && !catalogueError}<p class="rb-catalogue-empty">No rings matched this search. Try a different style or SKU.</p>{/if}
+		{#if cataloguePages > 1}<nav class="rb-catalogue-pagination" aria-label="Ring catalogue pages"><Button variant="outline" disabled={catalogueLoading || cataloguePage <= 1} onclick={() => loadCatalogue(cataloguePage - 1)}><ArrowLeft size={14} /> Previous</Button><span>Page {cataloguePage} of {cataloguePages}</span><Button variant="outline" disabled={catalogueLoading || cataloguePage >= cataloguePages} onclick={() => loadCatalogue(cataloguePage + 1)}>Next <ArrowRight size={14} /></Button></nav>{/if}
+	{:else if stage === 0 && !settingDetail}
+		<div class="rb-gallery-heading"><div><p class="rb-eyebrow">01 / The setting</p><h2 id="rb-step-heading" tabindex="-1">Choose a setting</h2><p>Choose a band style, then personalise the details.</p></div><button class="rb-text-link" type="button" onclick={() => goToStage(1)}>Start with a diamond <ArrowRight size={15} /></button></div>
+		<div class="rb-filters" aria-label="Filter settings"><div class="rb-filter-label"><SlidersHorizontal size={15} /><span>Refine by</span></div>
+			<Select.Root type="single" bind:value={styleFilter}><Select.Trigger class="rb-filter" aria-label="Setting style">{styleFilter === 'all' ? 'All styles' : styleFilter === 'simple' ? 'Simple bands' : 'Statement bands'}</Select.Trigger><Select.Content class="rb-popover"><Select.Item value="all">All styles</Select.Item><Select.Item value="simple">Simple bands</Select.Item><Select.Item value="statement">Statement bands</Select.Item></Select.Content></Select.Root>
+			<Input class="rb-search" bind:value={search} aria-label="Search settings" placeholder="Search styles" />
+			<Select.Root type="single" bind:value={sort}><Select.Trigger class="rb-sort" aria-label="Sort settings">{sort === 'featured' ? 'Featured' : 'Name: A to Z'}</Select.Trigger><Select.Content class="rb-popover"><Select.Item value="featured">Featured</Select.Item><Select.Item value="name">Name: A to Z</Select.Item></Select.Content></Select.Root>
 		</div>
-
-		<div class="rb-panel">
-			<div class="rb-panel-body" id="rb-options" role="region" aria-labelledby="rb-step-heading">
-				<div class="rb-panel-heading">
-					<span class="rb-eyebrow">STEP 0{step + 1} / 05</span>
-					<h2 id="rb-step-heading" tabindex="-1">{titles[step]}</h2>
-					<p>{descriptions[step]}</p>
-				</div>
-
-				{#if step === 0}
-					<fieldset>
-						<legend>Band style <span>{styles[selection.style].name}</span></legend>
-						<div class="rb-style-grid">
-							{#each styles as style, index}
-								<button
-									type="button"
-									class="rb-style-option"
-									aria-label={style.name}
-									aria-describedby={`rb-style-detail-${index}`}
-									class:selected={selection.style === index}
-									aria-pressed={selection.style === index}
-									onclick={() => (selection.style = index)}
-								>
-									<img src={styleImage(style.name)} alt="" width="480" height="480" />
-									<span>{style.name}</span><small id={`rb-style-detail-${index}`}>{style.detail}</small>
-									{#if selection.style === index}<Check class="rb-option-check" size={12} aria-hidden="true" />{/if}
-								</button>
-							{/each}
-						</div>
-					</fieldset>
-					<fieldset>
-						<legend>Band detail <span>{sides[selection.side].name}</span></legend>
-						<div class="rb-segments">
-							{#each sides as side, index}<button
-									type="button"
-									class:selected={selection.side === index}
-									aria-pressed={selection.side === index}
-									onclick={() => (selection.side = index)}>{side.name}</button
-								>{/each}
-						</div>
-					</fieldset>
-					<fieldset>
-						<legend>Centre setting <span>{crowns[selection.crown].name}</span></legend>
-						<div class="rb-crown-grid">
-							{#each crowns as crown, index}<button
-									type="button"
-									class="rb-crown-option"
-									aria-label={crown.name}
-									class:selected={selection.crown === index}
-									aria-pressed={selection.crown === index}
-									onclick={() => (selection.crown = index)}><img src={`/ryans-jewels/ring-builder/options/crown-${crown.name.toLowerCase().replaceAll(' ', '-')}.webp`} alt="" width="300" height="180" /><span>{crown.name}</span>{#if selection.crown === index}<Check class="rb-option-check" size={12} aria-hidden="true" />{/if}</button
-								>{/each}
-						</div>
-					</fieldset>
-				{:else if step === 1}
-					<fieldset><legend>Diamond origin <span>{selection.origin}</span></legend><div class="rb-carats">{#each ['Lab grown', 'Natural'] as origin}<button type="button" class:selected={selection.origin === origin} aria-pressed={selection.origin === origin} onclick={() => selection.origin = origin}>{origin === 'Lab grown' ? 'Lab-grown diamond' : 'Natural diamond'}</button>{/each}</div></fieldset>
-					<fieldset>
-						<legend>Diamond shape <span>{selection.shape}</span></legend>
-						<div class="rb-shape-grid">
-							{#each shapes as shape}<button
-									type="button"
-									class="rb-shape-option"
-									class:selected={selection.shape === shape}
-									aria-pressed={selection.shape === shape}
-									onclick={() => (selection.shape = shape)}><img src={shapeImage(shape)} alt="" /><span>{shape}</span></button
-								>{/each}
-						</div>
-					</fieldset>
-					<fieldset>
-						<legend>Centre diamond weight <span>{carats[selection.carat].size} ct</span></legend>
-						<div class="rb-carats">
-							{#each carats as carat, index}<button
-									type="button"
-									aria-label={`${carat.size} ct`}
-									class:selected={selection.carat === index}
-									aria-pressed={selection.carat === index}
-									onclick={() => (selection.carat = index)}>{carat.size}<small>ct</small></button
-								>{/each}
-						</div>
-					</fieldset>
-					<div class="rb-help">
-						<Info size={15} aria-hidden="true" />
-						<p>Carat is a diamond’s weight. Shape and setting also influence how it looks on your hand.</p>
-					</div>
-				{:else if step === 2}
-					<fieldset>
-						<legend>Gold colour <span>{selection.metal}</span></legend>
-						<div class="rb-metal-grid">
-							{#each metals as metal, index}<button
-									type="button"
-									class="rb-metal-option"
-									class:selected={selection.metal === metal}
-									aria-pressed={selection.metal === metal}
-									onclick={() => (selection.metal = metal)}
-									><img class="rb-metal-swatch" src={`/ryans-jewels/product/customizer/metal-${['white', 'yellow', 'rose'][index]}.webp`} alt="" /><span
-										>{metal}</span
-									>{#if selection.metal === metal}<Check size={12} aria-hidden="true" />{/if}</button
-								>{/each}
-						</div>
-					</fieldset>
-					<fieldset>
-						<legend>Gold purity <span>{selection.purity}</span></legend>
-						<div class="rb-purity-grid">
-							{#each ['14K', '18K'] as purity}<button
-									type="button"
-									class:selected={selection.purity === purity}
-									aria-pressed={selection.purity === purity}
-									onclick={() => (selection.purity = purity)}
-									><strong>{purity} gold</strong><span>{purity === '14K' ? '58.5% pure gold' : '75% pure gold'}</span
-									>{#if selection.purity === purity}<Check size={14} aria-hidden="true" />{/if}</button
-								>{/each}
-						</div>
-					</fieldset>
-					<div class="rb-help">
-						<Info size={15} aria-hidden="true" />
-						<p>Choose a colour you love. Your final finish and material details will be confirmed with your design.</p>
-					</div>
-				{:else if step === 3}
-					<div class="rb-field-header">
-						<label for="rb-size">Your ring size</label><button type="button" onclick={() => (sizeGuideOpen = true)}
-							><Ruler size={14} /> Size help</button
-						>
-					</div>
-					<Select.Root type="single" bind:value={selection.size}
-						><Select.Trigger id="rb-size" class="rb-size-select" aria-label="US ring size">US {selection.size}</Select.Trigger><Select.Content class="rb-size-options"
-							>{#each sizes as size}<Select.Item value={size} label={`US ${size}`}>US {size}</Select.Item>{/each}</Select.Content
-						></Select.Root
-					>
-					<p class="rb-field-note">Sizes shown in the US ring-size standard.</p>
-					<div class="rb-engraving-field">
-						<label for="rb-engraving">A word, a date, a little meaning. <span>Optional</span></label>
-						<div class="rb-input-wrap">
-							<Input
-								id="rb-engraving"
-								class="rb-engraving-input"
-								placeholder="e.g. Always, 24.06.26"
-								maxlength={18}
-								bind:value={selection.engraving}
-							/><span>{selection.engraving.length}/18</span>
-						</div>
-						<p class="rb-field-note">Up to 18 characters, including spaces.</p>
-					</div>
-					<div class="rb-inscription">
-						<span>YOUR ENGRAVING</span>
-						<p>{selection.engraving || 'Your story goes here'}</p>
-						<small>A personal touch, tucked inside the band.</small>
-					</div>
-				{:else}
-					<div class="rb-review-header">
-						<span><Check size={17} /></span>
-						<div>
-							<strong>Beautifully put together.</strong>
-							<p>Review your details before saving your design.</p>
-						</div>
-					</div>
-					<dl class="rb-review">
-						{#each summary as item}<div>
-								<dt>{item.label}</dt>
-								<dd>{item.value}</dd>
-								<button type="button" aria-label={`Edit ${item.label.toLowerCase()}`} onclick={() => goToStep(item.step)}>Edit</button>
-							</div>{/each}
-					</dl>
-					<div class="rb-help">
-						<Info size={15} aria-hidden="true" />
-						<p>Your saved summary includes every selection. Final design, availability and pricing are confirmed by Ryan Jewelers.</p>
-					</div>
-				{/if}
+		<div class="rb-gallery-count"><span>{gallery.length} {gallery.length === 1 ? 'style' : 'styles'}</span><span>Made to order. Price confirmed with your quote.</span>{#if styleFilter !== 'all' || search}<button type="button" onclick={() => { styleFilter = 'all'; search = '' }}>Clear filters <X size={12} /></button>{/if}</div>
+		<div class="rb-setting-gallery">{#each gallery as style}<button type="button" class="rb-setting-card" aria-label={`Customise ${style.name} setting`} onclick={() => showSetting(style.index)}><span class="rb-setting-photo"><img src={styleImage(style.index)} alt={`${style.name} ring band`} width="480" height="480" loading="lazy" />{#if settingChosen && selection.style === style.index}<span class="rb-selected-label"><Check size={12} /> Your setting</span>{/if}<span class="rb-card-action">Customise this setting <ArrowRight size={16} /></span></span><span class="rb-card-title">{style.name}</span><span class="rb-card-detail">{style.detail}</span><span class="rb-card-price">Made to order</span></button>{/each}</div>
+		{#if !gallery.length}<div class="rb-empty"><h3>No settings match those filters.</h3><button class="rb-text-link" type="button" onclick={() => { styleFilter = 'all'; search = '' }}>Show all settings <ArrowRight size={15} /></button></div>{/if}
+		<p class="rb-gallery-note">Explore design styles here. Our team confirms your final design, diamond availability and quote before making your ring.</p>
+	{:else}
+		<div class="rb-workspace">
+			<div class="rb-preview-column">
+				{#if selection.catalogueRing}<div class="rb-original-ring"><p class="rb-eyebrow">Your selected ring</p><a class="rb-original-photo" href={`/products/${selection.catalogueRing.slug}`}><img src={selection.catalogueRing.image} alt={selection.catalogueRing.title} width="640" height="640" /></a><h2>{selection.catalogueRing.title}</h2><p>{selection.catalogueRing.sku}</p><span>{[selection.catalogueRing.purity, selection.catalogueRing.metal].filter(Boolean).join(' ')}</span><p class="rb-original-note">Original catalogue photo. Your requested diamond is listed in the design details.</p><button type="button" class="rb-text-link" onclick={() => goToStage(1)}>Change diamond <ArrowRight size={15} /></button></div>{:else}
+				<div class="rb-preview-top"><div><p class="rb-eyebrow">Your ring, taking shape</p><h2>{selection.shape} {crowns[selection.crown].name.toLowerCase()}</h2></div><span class="rb-view-label">{livePreview ? '360° preview' : 'Style reference'}</span></div>
+				<div class="rb-canvas">{#if livePreview}<RjRingPreview options={{ style: selection.style, side: selection.side, crown: selection.crown, shape: selection.shape, carat: Number(diamondCarat(selection)), metal: selection.metal }} {zoom} {view} onzoom={value => zoom = value} resetKey={previewReset} poster={styleImage(selection.style)} />{:else}<img class="rb-style-reference" src={styleImage(selection.style)} alt={`${styles[selection.style].name} band style reference`} width="480" height="480" />{/if}</div>
+				<div class="rb-viewer-tools"><div class="rb-preview-mode"><button type="button" aria-pressed={livePreview} onclick={() => livePreview = true}>360° preview</button><button type="button" aria-pressed={!livePreview} onclick={() => livePreview = false}>Style reference</button></div>{#if livePreview}<div class="rb-zoom"><button type="button" aria-label="Zoom out" disabled={zoom <= .7} onclick={() => zoom = Math.max(.7, zoom - .2)}><Minus size={15} /></button><button type="button" aria-label="Reset 3D view" onclick={() => { view = 'perspective'; zoom = 1; previewReset += 1 }}><RotateCcw size={14} /></button><button type="button" aria-label="Zoom in" disabled={zoom >= 1.8} onclick={() => zoom = Math.min(1.8, zoom + .2)}><Plus size={15} /></button></div>{/if}</div>
+				{#if livePreview}<div class="rb-angles" aria-label="Ring viewing angle">{#each [{ value: 'perspective', label: 'Perspective' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }] as angle}<button type="button" aria-pressed={view === angle.value} onclick={() => view = angle.value as RingView}>{angle.label}</button>{/each}</div>{/if}
+				<div class="rb-preview-caption"><span>{styles[selection.style].name} band</span><span>{diamondCarat(selection)} ct <i aria-hidden="true"></i>{selection.purity} {selection.metal.toLowerCase()}</span></div><p class="rb-reference-note">{livePreview ? 'Design visualisation. Final proportions are confirmed with your quote.' : 'Band style reference. View your selected diamond and metal in the 360° preview.'}</p>{/if}
 			</div>
-
-			<div class="rb-panel-footer">
-				<div class="rb-estimate">
-					<div><span>Illustrative estimate</span><strong data-testid="ring-estimate">{estimateLabel}</strong></div>
+			<div class="rb-panel">
+				<div class="rb-panel-body" role="region" aria-labelledby="rb-step-heading">
+					{#if stage === 0}
+						<button type="button" class="rb-text-link rb-back-gallery" onclick={() => { settingDetail = false; focusStep() }}><ArrowLeft size={14} /> Back to all settings</button>
+						<div class="rb-panel-heading"><p class="rb-eyebrow">01 / The setting</p><h2 id="rb-step-heading" tabindex="-1">Make it {styles[selection.style].name.toLowerCase()}.</h2><p>{styles[selection.style].detail}. Choose the finishing details below.</p></div>
+						<fieldset><legend>Band style <span>{styles[selection.style].name}</span></legend><div class="rb-style-grid">{#each styles as style, index}<button type="button" class="rb-style-option" class:selected={selection.style === index} aria-label={style.name} aria-pressed={selection.style === index} onclick={() => selection.style = index}><img src={styleImage(index)} alt="" width="480" height="480" /><span>{style.name}</span>{#if selection.style === index}<Check class="rb-option-check" size={13} />{/if}</button>{/each}</div></fieldset>
+						<fieldset><legend>Band detail <span>{sides[selection.side].name}</span></legend><div class="rb-segments">{#each sides as side, index}<button type="button" class:selected={selection.side === index} aria-pressed={selection.side === index} onclick={() => selection.side = index}>{side.name}</button>{/each}</div></fieldset>
+						<fieldset><legend>Centre setting <span>{crowns[selection.crown].name}</span></legend><div class="rb-crown-grid">{#each crowns as crown, index}<button type="button" class="rb-crown-option" class:selected={selection.crown === index} aria-label={crown.name} aria-pressed={selection.crown === index} onclick={() => selection.crown = index}><img src={`/ryans-jewels/ring-builder/options/crown-${crown.name.toLowerCase().replaceAll(' ', '-')}.webp`} alt="" width="300" height="180" /><span>{crown.name}</span></button>{/each}</div></fieldset>
+						<fieldset><legend>Metal colour <span>{selection.metal}</span></legend><div class="rb-metal-grid">{#each metals as metal, index}<button type="button" class="rb-metal-option" class:selected={selection.metal === metal} aria-pressed={selection.metal === metal} onclick={() => selection.metal = metal}><img src={`/ryans-jewels/product/customizer/metal-${['white', 'yellow', 'rose'][index]}.webp`} alt="" /><span>{metal}</span></button>{/each}</div></fieldset>
+						<fieldset><legend>Gold purity <span>{selection.purity}</span></legend><div class="rb-purity-grid">{#each ['14K', '18K'] as purity}<button type="button" class:selected={selection.purity === purity} aria-pressed={selection.purity === purity} onclick={() => selection.purity = purity as '14K' | '18K'}><strong>{purity} gold</strong><small>{purity === '14K' ? '58.5% pure gold' : '75% pure gold'}</small></button>{/each}</div></fieldset>
+					{:else}
+						<div class="rb-panel-heading"><p class="rb-eyebrow">03 / Complete your ring</p><h2 id="rb-step-heading" tabindex="-1">Complete your ring</h2><p>A final touch, then one last look at every detail.</p></div>
+						<div class="rb-field-header"><label for="rb-size">Your ring size</label><button type="button" class="rb-text-link" onclick={() => sizeGuideOpen = true}><Ruler size={14} /> Size help</button></div>
+						<Select.Root type="single" bind:value={selection.size}><Select.Trigger id="rb-size" class="rb-size-select" aria-label="US ring size">US {selection.size}</Select.Trigger><Select.Content class="rb-popover">{#each sizes as size}<Select.Item value={size}>US {size}</Select.Item>{/each}</Select.Content></Select.Root><p class="rb-field-note">US sizing. Our team can help confirm your fit.</p>
+						<div class="rb-engraving-field"><label for="rb-engraving">A word, a date, a little meaning. <span>Optional</span></label><div class="rb-input-wrap"><Input id="rb-engraving" class="rb-engraving-input" placeholder="e.g. Always, 24.06.26" maxlength={18} bind:value={selection.engraving} /><span>{selection.engraving.length}/18</span></div><p class="rb-field-note">Up to 18 characters, including spaces.</p></div>
+						{#if selection.engraving}<div class="rb-inscription"><span>Your engraving</span><p>{selection.engraving}</p><small>A personal touch, tucked inside the band.</small></div>{/if}
+						<h3 class="rb-review-title">Your design, in detail</h3><dl class="rb-review">{#each summary as item}<div><dt>{item.label}</dt><dd>{item.value}</dd><button type="button" aria-label={`Edit ${item.label.toLowerCase()}`} onclick={() => item.stage === 2 ? document.getElementById(item.label === 'Ring size' ? 'rb-size' : 'rb-engraving')?.focus() : goToStage(item.stage)}>Edit</button></div>{/each}</dl>
+						<div class="rb-design-tools"><button type="button" onclick={saveDesign}><Save size={15} /> Save design</button><button type="button" onclick={shareDesign}><Link size={15} /> Share design</button><button type="button" onclick={downloadDesign}><Download size={15} /> Download</button></div>
+					{/if}
 				</div>
-				<details class="rb-breakdown">
-					<summary>View estimate details <ChevronDown size={13} /></summary>
-					<div>
-						<p><span>Setting &amp; metal</span><b>{money(settingEstimate)}</b></p>
-						<p><span>{selection.origin === 'Natural' ? 'Natural centre diamond' : 'Lab-grown centre diamond'}</span><b>{selection.origin === 'Natural' ? 'Quote required' : money(carats[selection.carat].price)}</b></p>
-						<small>Illustrative pricing for this design preview. Your final quote is confirmed separately.</small>
-					</div>
-				</details>
-				<div class="rb-step-actions">
-					{#if step > 0}<Button variant="outline" class="rb-back" aria-label="Previous step" onclick={() => goToStep(step - 1)}
-							><ArrowLeft size={17} /></Button
-						>{/if}{#if step < 4}<Button class="rb-next" onclick={() => goToStep(step + 1)}
-							>{step === 3 ? 'Review your ring' : `Continue to ${steps[step + 1].toLowerCase()}`}<ArrowRight size={16} /></Button
-						>{:else}<Button class="rb-next" onclick={downloadDesign}><Download size={16} /> Download your design</Button>{/if}
-				</div>
-				<p class="rb-status" role="status">{status}</p>
+				<div class="rb-panel-footer"><div class="rb-estimate"><span>Made for you</span><strong data-testid="ring-estimate">Quote required</strong></div><span class="rb-catalogue-quote-note">Design, diamond availability and price confirmed by our jeweller</span><div class="rb-step-actions">{#if stage > 0}<Button variant="outline" class="rb-back" aria-label="Previous step" onclick={() => goToStage(stage - 1)}><ArrowLeft size={17} /></Button>{/if}<Button class="rb-continue" onclick={stage === 0 ? chooseSetting : stage === 1 ? chooseDiamond : openQuote}>{stage === 0 ? 'Choose this setting' : stage === 1 ? 'Choose this diamond' : 'Request a quote'}<ArrowRight size={16} /></Button></div><p class="rb-footer-note">{stage === 2 ? 'Send your design to our team. We’ll confirm the details with you.' : 'Your choices stay with you as you build.'}</p></div>
 			</div>
 		</div>
-	</div>
+	{/if}
 </section>
-
-<Dialog.Root bind:open={resetOpen}
-	><Dialog.Content class="rb-dialog"
-		><Dialog.Title>Start a new ring?</Dialog.Title><Dialog.Description>Your current selections and engraving will be cleared.</Dialog.Description>
-		<div class="rb-dialog-actions">
-			<Button variant="outline" onclick={() => (resetOpen = false)}>Keep my design</Button><Button onclick={reset}>Start over</Button>
-		</div></Dialog.Content
-	></Dialog.Root
->
-
-<Dialog.Root bind:open={sizeGuideOpen}
-	><Dialog.Content class="rb-dialog"
-		><Dialog.Title>A comfortable fit starts here.</Dialog.Title><Dialog.Description
-			>Use a ring that fits the finger you have in mind.</Dialog.Description
-		>
-		<ol class="rb-size-tips">
-			<li>Choose a ring that feels comfortable throughout the day.</li>
-			<li>Measure straight across its inside edges in millimetres.</li>
-			<li>Share the measurement with our team to confirm your US size.</li>
-		</ol>
-		<p class="rb-size-tip">Not sure? You can refine the size with us when your design is confirmed.</p>
-		<Button onclick={() => (sizeGuideOpen = false)}>Back to my ring</Button></Dialog.Content
-	></Dialog.Root
->
-
+<Dialog.Root bind:open={resetOpen}><Dialog.Content class="rb-dialog"><Dialog.Title>Start a new ring?</Dialog.Title><Dialog.Description>Your current selections, engraving and saved draft on this device will be cleared.</Dialog.Description><div class="rb-dialog-actions"><Button variant="outline" onclick={() => resetOpen = false}>Keep my design</Button><Button onclick={reset}>Start over</Button></div></Dialog.Content></Dialog.Root>
+<Dialog.Root bind:open={sizeGuideOpen}><Dialog.Content class="rb-dialog"><Dialog.Title>A comfortable fit starts here.</Dialog.Title><Dialog.Description>Use a ring that fits the finger you have in mind.</Dialog.Description><ol class="rb-size-tips"><li>Choose a ring that feels comfortable throughout the day.</li><li>Measure straight across its inside edges in millimetres.</li><li>Share the measurement with our team to confirm your US size.</li></ol><p class="rb-dialog-note">Not sure? You can refine the size when your design is confirmed.</p><Button onclick={() => sizeGuideOpen = false}>Back to my ring</Button></Dialog.Content></Dialog.Root>
+<Dialog.Root bind:open={shareOpen}><Dialog.Content class="rb-dialog"><Dialog.Title>Share your ring design</Dialog.Title><Dialog.Description>This link includes your selections and engraving. Anyone with it can open this design.</Dialog.Description><label class="rb-label" for="rb-share-link">Design link</label><Input id="rb-share-link" value={shareUrl} readonly onclick={event => event.currentTarget.select()} /><Button onclick={copyLink}><Copy size={15} /> Copy link</Button><p class="rb-copy-status" role="status">{copyStatus}</p></Dialog.Content></Dialog.Root>
+<Dialog.Root bind:open={quoteOpen}><Dialog.Content class="rb-dialog rb-quote-dialog"><Dialog.Title>{quoteSent ? 'Your design is with our team.' : 'Let’s bring your ring to life.'}</Dialog.Title><Dialog.Description>{quoteSent ? 'Ryan Jewelers will contact you to discuss your design, diamond options and final quote.' : 'Send your design to Ryan Jewelers. We’ll get in touch to confirm the details and a quote.'}</Dialog.Description>{#if quoteSent}<div class="rb-quote-success"><Check size={26} /><p>{selection.catalogueRing?.title || styles[selection.style].name} · {selection.shape}</p><p>Sent for {name.trim()} at {email.trim()}.</p></div><Button onclick={() => quoteOpen = false}>Back to my design</Button>{:else}<form class="rb-quote-form" onsubmit={requestQuote}><label class="rb-label" for="rb-name">Your name</label><Input id="rb-name" autocomplete="name" required minlength={2} maxlength={80} bind:value={name} /><label class="rb-label" for="rb-email">Email address</label><Input id="rb-email" type="email" autocomplete="email" required maxlength={254} bind:value={email} /><label class="rb-label" for="rb-phone">Phone number <span>Optional</span></label><Input id="rb-phone" type="tel" autocomplete="tel" maxlength={30} bind:value={phone} /><div class="rb-quote-recap"><span>Your design</span><strong>{selection.catalogueRing?.title || styles[selection.style].name} · {selection.shape} · {diamondCarat(selection)} ct</strong><small>US {selection.size}{selection.engraving ? ` · Engraving: ${selection.engraving}` : ''}</small></div>{#if quoteError}<p class="rb-form-error" role="alert">{quoteError}</p>{/if}<Button type="submit" disabled={quoteLoading} aria-busy={quoteLoading}>{quoteLoading ? 'Sending your design…' : 'Send design for a quote'}<ArrowRight size={16} /></Button></form>{/if}</Dialog.Content></Dialog.Root>
 <style>
-	.rb-studio { --rb-gold: var(--rj-gold, #cca646); --rb-ink: var(--rj-ink, #404040); --rb-muted: #707070; --rb-line: #e7e5df; --rb-site-header: 130px; width: 100%; max-width: 1800px; margin: 0 auto; padding: 0 32px 32px; color: var(--rb-ink); font: 400 13px/1.5 'Sarala', var(--font-body, sans-serif); }
-	.rb-studio :is(h1, h2, p) { margin: 0; }
-	.rb-studio :is(h1, h2) { letter-spacing: 0; }
-	.rb-header { display: flex; min-height: 88px; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--rb-line); }
-	.rb-heading, .rb-header-actions { display: flex; align-items: center; gap: 18px; }
-	.rb-return { display: grid; width: 40px; height: 44px; place-items: center; border-right: 1px solid var(--rb-line); color: #606060; }
-	.rb-eyebrow { color: #876917; font: 10px/18px 'Sarala', var(--font-body, sans-serif); letter-spacing: 1.1px; }
-	.rb-header h1 { color: #202020; font: 400 29px/1.25 'Rozha One', var(--font-heading, serif); }
-	.rb-header-help { display: flex; min-height: 44px; align-items: center; gap: 8px; color: #6f5b2f; font-size: 12px; }
-	.rb-header-help:hover { text-decoration: underline; text-underline-offset: 4px; }
-	:global(.rb-reset) { min-height: 40px; gap: 7px; padding: 8px 12px; border: 1px solid #d9d5ca; border-radius: 4px; background: #fff; color: #606060; font: 12px 'Sarala', var(--font-body, sans-serif); box-shadow: none; }
-	:global(.rb-reset:hover) { border-color: #b3995c; background: #fcfaf4; color: #404040; }
-	.rb-workspace { display: grid; grid-template-columns: 164px minmax(0, 1fr) 400px; height: calc(100svh - 250px); min-height: 620px; max-height: 850px; overflow: clip; border: 1px solid var(--rb-line); border-top: 0; }
-	.rb-progress { display: flex; min-height: 0; flex-direction: column; padding: 23px 10px 18px; border-right: 1px solid var(--rb-line); background: #fff; }
-	.rb-progress-label { margin: 0 9px 18px !important; padding-bottom: 15px; border-bottom: 1px solid var(--rb-line); color: #404040; font: 14px/22px 'Sarala', sans-serif; }
-	.rb-progress ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+	.rb-studio { --ring: 0 0% 25%; --rb-ink: var(--rj-ink, #404040); --rb-muted: #707070; --rb-line: var(--rj-line, #e5e5e5); --rb-site-header: 150px; width: 100%; padding: 28px var(--rj-page-gutter, 80px) 64px; color: var(--rb-ink); background: #fff; font: 400 14px/1.6 var(--font-body, 'Figtree', sans-serif); }
+	.rb-studio :is(h1, h2, h3, p) { margin: 0; }
+	.rb-studio :is(h1, h2) { letter-spacing: -.025em; font-weight: 400; }
+	.rb-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 30px; }
+	.rb-return { display: inline-flex; min-height: 32px; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--rb-muted); font-size: 11px; }
+	.rb-eyebrow { color: var(--rb-muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+	.rb-header h1 { margin-top: 8px; font: 400 30px/1.25 var(--font-heading, Georgia, serif); }
+	.rb-header .rb-intro { margin-top: 12px; color: var(--rb-muted); font-size: 13px; }
+	.rb-header-actions { display: flex; gap: 22px; }
+	.rb-header-actions button, .rb-design-tools button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--rb-ink); font-size: 12px; cursor: pointer; }
+	.rb-progress { border-block: 1px solid var(--rb-line); }
+	.rb-progress ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 	.rb-progress li { min-width: 0; }
-	.rb-progress button { display: flex; width: 100%; min-height: 73px; align-items: center; gap: 10px; padding: 12px 9px; border: 1px solid transparent; border-radius: 4px; background: #fff; text-align: left; cursor: pointer; }
-	.rb-progress .current > button { border-color: #b99435; background: var(--rb-gold); }
-	.rb-progress li:not(.current) > button:hover { border-color: #e1d8c2; background: #fcfbf8; }
-	.rb-step-icon { display: grid; width: 31px; height: 34px; flex-shrink: 0; place-items: center; border: 1px solid #e7e3d9; border-radius: 4px; background: #faf9f5; color: #8c805f; }
-	.rb-step-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
-	.rb-step-copy > span { color: #505050; font: 13px/20px 'Sarala', sans-serif; }
-	.rb-step-copy small { color: #747474; font-size: 10px; line-height: 15px; overflow-wrap: anywhere; }
-	.complete .rb-step-icon { border-color: #dfd3b5; background: #faf6ea; color: #876917; }
-	.current .rb-step-icon { border-color: #ffffff70; background: #ffffff75; color: #493b1c; }
-	.current .rb-step-copy > span { color: #302711; }
-	.current .rb-step-copy small { color: #493b1c; }
-	.rb-rail-note { margin-top: auto; padding-top: 19px; border-top: 1px solid var(--rb-line); }
-	.rb-rail-note > button { min-height: 67px; gap: 8px; padding: 10px 8px; border-color: #e5ddc9; background: #faf6ea; color: #876917; }
-	.rb-rail-note > button:hover { border-color: #c9b579; background: #f6f0df; }
-	.rb-rail-note > button > :global(svg) { flex-shrink: 0; }
-	.rb-rail-note > button > :global(svg:last-child) { margin-left: auto; }
-	.rb-rail-note span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
-	.rb-rail-note b { color: #62512b; font: 400 12px/18px 'Sarala', sans-serif; }
-	.rb-rail-note small { color: #81765e; font: 10px/15px 'Sarala', var(--font-body, sans-serif); }
-	.rb-preview-column { position: relative; display: flex; min-width: 0; min-height: 0; flex-direction: column; background: #faf9f6; }
-	.rb-preview-top { display: flex; min-height: 77px; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 24px; }
-	.rb-preview-top p { margin-bottom: 4px; color: #8c8067; font-size: 8px; letter-spacing: 1.5px; }
-	.rb-preview-top h2 { color: #403b31; font: 400 21px/1.25 'Sarala', var(--font-body, sans-serif); text-transform: capitalize; }
-	.rb-view-label { display: flex; flex-shrink: 0; align-items: center; gap: 6px; color: #847655; font-size: 8px; letter-spacing: .8px; }
-	.rb-view-label::before { width: 4px; height: 4px; border-radius: 50%; background: #b29550; content: ''; }
-	.rb-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-	.rb-style-reference { position: absolute; inset: 0; width: 100%; height: 100%; padding: 10px 30px; object-fit: contain; }
-	.rb-viewer-tools { display: flex; min-height: 52px; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 20px; }
+	.rb-progress button { display: flex; width: 100%; min-height: 80px; align-items: center; gap: 15px; padding: 16px 24px; border: 0; background: none; color: var(--rb-muted); text-align: left; cursor: pointer; }
+	.rb-progress button:disabled { cursor: default; }
+	.rb-progress button:not(:disabled):hover { background: #fafafa; }
+	.rb-progress .current button { color: var(--rb-ink); box-shadow: inset 0 -2px var(--rj-gold, #cca646); }
+	.rb-step-number { display: grid; width: 28px; flex-shrink: 0; place-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+	.rb-step-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+	.rb-step-copy b { font-size: 13px; font-weight: 500; }
+	.rb-step-copy small { font-size: 10px; overflow-wrap: anywhere; }
+	.rb-progress :global(.rb-step-arrow) { flex-shrink: 0; color: #888; }
+	.rb-status { color: var(--rb-ink); font-size: 12px; }
+	.rb-status:not(:empty) { padding: 16px 0 0; }
+	.rb-gallery-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 36px 0 28px; }
+	.rb-gallery-heading h2, .rb-panel-heading h2 { margin-top: 9px; font: 400 clamp(26px, 2.3vw, 32px)/1.25 var(--font-heading, Georgia, serif); scroll-margin-top: 170px; }
+	#rb-step-heading:focus { outline: none; }
+	.rb-gallery-heading p:last-child, .rb-panel-heading p:last-child { margin-top: 10px; color: var(--rb-muted); font-size: 13px; }
+	.rb-text-link { display: inline-flex; min-height: 44px; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--rb-ink); font-size: 12px; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+	.rb-filters { display: flex; align-items: center; gap: 12px; padding: 18px 0; border-block: 1px solid var(--rb-line); }
+	.rb-filter-label { display: flex; align-items: center; gap: 8px; margin-right: 12px; font-size: 12px; white-space: nowrap; }
+	:global(.rb-filter), :global(.rb-sort), :global(.rb-search) { width: 180px; min-width: 0; height: 42px; border-color: #ddd; border-radius: 2px; background: #fff; box-shadow: none; color: #404040; font-size: 12px; }
+	:global(.rb-sort) { width: 190px; margin-left: auto; }
+	:global(.rb-search) { flex: 1; max-width: 240px; }
+	.rb-gallery-count { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 18px 0; color: var(--rb-muted); font-size: 11px; }
+	.rb-gallery-count > span:first-child { color: var(--rb-ink); }
+	.rb-gallery-count > button { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; border: 0; background: none; color: var(--rb-ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+	.rb-setting-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
+	.rb-setting-card { display: flex; min-width: 0; flex-direction: column; padding: 0 0 20px; border: 0; border-bottom: 1px solid var(--rb-line); background: #fff; color: var(--rb-ink); text-align: left; cursor: pointer; }
+	.rb-setting-photo { position: relative; display: block; width: 100%; aspect-ratio: 1.2; overflow: hidden; background: #f5f5f5; }
+	.rb-setting-photo > img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; transition: transform 250ms; }
+	.rb-setting-card:hover img { transform: scale(1.04); }
+	.rb-card-action { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #ffffffed; color: #404040; font-size: 11px; }
+	.rb-selected-label { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 5px; padding: 4px 8px; background: #fff; font-size: 10px; }
+	.rb-card-title { margin-top: 17px; font: 400 23px/1.3 var(--font-heading, Georgia, serif); font-family: var(--font-heading, Georgia, serif) !important; }
+	.rb-card-detail { margin-top: 5px; color: var(--rb-muted); font-size: 12px; }
+	.rb-card-price { margin-top: 12px; font-size: 14px; }
+	.rb-gallery-note { margin-top: 28px !important; color: var(--rb-muted); font-size: 11px; }
+	.rb-empty { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+	.rb-empty h3 { font-size: 18px; font-weight: 400; }
+	.rb-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 56px; padding-top: 36px; }
+	.rb-preview-column { position: sticky; top: var(--rb-site-header); display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--rb-line); border-radius: 12px; background: #fff; }
+	.rb-preview-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 26px 28px 12px; }
+	.rb-preview-top h2 { margin-top: 7px; font: 400 27px/1.25 var(--font-heading, Georgia, serif); text-transform: capitalize; }
+	.rb-view-label { color: var(--rb-muted); font-size: 8px; letter-spacing: .06em; text-transform: uppercase; }
+	.rb-canvas { position: relative; height: clamp(330px, 31vw, 440px); overflow: hidden; }
+	.rb-style-reference { position: absolute; inset: 0; width: 100%; height: 100%; padding: 16px 30px; object-fit: contain; mix-blend-mode: multiply; }
+	.rb-canvas :global(.ring-preview img) { mix-blend-mode: multiply; }
+	.rb-canvas :global(.ring-preview-hint), .rb-canvas :global(.ring-preview-message), .rb-canvas :global(.ring-preview-hint > span) { color: var(--rb-muted); }
+	.rb-canvas :global(canvas:focus-visible) { outline-color: var(--rb-ink); }
+	.rb-viewer-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 28px; }
 	.rb-preview-mode { display: flex; gap: 18px; }
-	.rb-preview-mode > button { display: flex; min-height: 40px; align-items: center; gap: 6px; padding: 4px 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: #827b6d; font: 11px 'Sarala', var(--font-body, sans-serif); cursor: pointer; }
-	.rb-preview-mode > button[aria-pressed='true'] { border-bottom-color: #a98a3c; color: #584722; }
-	.rb-view-tools { display: flex; gap: 2px; }
-	.rb-view-tools > button { display: grid; width: 36px; height: 40px; place-items: center; border: 0; background: transparent; color: #796c50; cursor: pointer; }
-	.rb-view-tools > button:hover { background: #eee9dd; }
-	.rb-view-tools > button:disabled { opacity: .35; cursor: default; }
-	.rb-preview-caption { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 24px 8px; border-top: 1px solid #eae6dc; color: #6e6554; font-size: 11px; }
-	.rb-preview-caption > span:first-child { color: #4f4738; font: 14px 'Sarala', sans-serif; }
-	.rb-preview-caption > span:last-child { display: flex; align-items: center; gap: 9px; text-align: right; }
-	.rb-preview-caption b { font-weight: 400; white-space: nowrap; }
-	.rb-preview-caption i { width: 1px; height: 12px; flex-shrink: 0; background: #d9d1bf; }
-	.rb-reference-note { flex-shrink: 0; padding: 0 24px 18px; color: #827b6d; font-size: 10px; line-height: 17px; }
-	.rb-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-left: 1px solid var(--rb-line); background: #fff; }
-	.rb-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 25px 23px 22px; scrollbar-width: thin; scrollbar-color: #d5c9ad transparent; }
-	.rb-panel-body::-webkit-scrollbar { width: 4px; }
-	.rb-panel-body::-webkit-scrollbar-thumb { border-radius: 3px; background: #d5c9ad; }
-	.rb-panel-heading { margin-bottom: 24px; }
-	.rb-panel-heading .rb-eyebrow { color: #97865f; font-size: 9px; }
-	.rb-panel-heading h2 { margin-top: 5px; color: #292929; font: 400 23px/1.35 'Sarala', sans-serif; }
-	.rb-panel-heading h2:focus { outline: none; }
-	.rb-panel-heading p { margin-top: 5px; color: #777; font-size: 12px; line-height: 19px; }
-	.rb-panel fieldset { min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
+	.rb-preview-mode > button { min-height: 38px; padding: 5px 0; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--rb-muted); font-size: 11px; cursor: pointer; }
+	.rb-preview-mode > button[aria-pressed='true'] { border-bottom-color: var(--rb-ink); color: var(--rb-ink); }
+	.rb-zoom { display: flex; gap: 4px; }
+	.rb-zoom button { display: grid; width: 32px; height: 34px; place-items: center; border: 1px solid var(--rb-line); border-radius: 2px; background: #fff; color: var(--rb-ink); cursor: pointer; }
+	.rb-zoom button:disabled { opacity: .35; cursor: default; }
+	.rb-angles { display: flex; justify-content: center; gap: 18px; padding: 0 20px 12px; }
+	.rb-angles button { min-height: 32px; padding: 2px 0; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--rb-muted); font-size: 10px; cursor: pointer; }
+	.rb-angles button[aria-pressed='true'] { border-bottom-color: var(--rb-ink); color: var(--rb-ink); }
+	.rb-preview-caption { display: flex; justify-content: space-between; gap: 10px; margin: 0 28px; padding: 16px 0 10px; border-top: 1px solid #ddd; font-size: 12px; }
+	.rb-preview-caption > span:last-child { display: flex; align-items: center; gap: 8px; color: var(--rb-muted); font-size: 10px; }
+	.rb-preview-caption i { width: 1px; height: 10px; background: #ccc; }
+	.rb-reference-note { padding: 0 28px 22px; color: var(--rb-muted); font-size: 10px; line-height: 1.65; }
+	.rb-panel { min-width: 0; background: #fff; }
+	.rb-panel-body { padding-bottom: 28px; }
+	.rb-back-gallery { min-height: 32px; margin-bottom: 20px; font-size: 11px; }
+	.rb-panel-heading { margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--rb-line); }
+	.rb-panel fieldset { min-width: 0; margin: 0 0 28px; padding: 0; border: 0; }
 	.rb-panel fieldset:last-child { margin-bottom: 0; }
-	.rb-panel legend { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 0; color: #424242; font: 13px 'Sarala', sans-serif; }
-	.rb-panel legend > span { color: #887340; font: 11px 'Sarala', var(--font-body, sans-serif); }
-	.rb-style-grid, .rb-crown-grid, .rb-shape-grid, .rb-metal-grid, .rb-purity-grid, .rb-carats { display: grid; gap: 8px; }
-	.rb-style-grid, .rb-crown-grid, .rb-shape-grid, .rb-metal-grid, .rb-carats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-	.rb-style-option, .rb-crown-option, .rb-shape-option, .rb-metal-option, .rb-purity-grid button, .rb-segments button, .rb-carats button { position: relative; min-width: 0; border: 1px solid #e2dfd7; border-radius: 4px; background: #fff; color: #57534a; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
-	.rb-panel button.selected { border-color: #b8994a; background: #fcf8ed; box-shadow: inset 0 0 0 .5px #b8994a; color: #40351c; }
-	.rb-panel :is(.rb-style-option, .rb-crown-option, .rb-shape-option, .rb-metal-option, .rb-purity-grid button, .rb-segments button, .rb-carats button):not(.selected):hover { border-color: #baaf96; background-color: #fcfbf8; }
-	.rb-style-option, .rb-crown-option { display: flex; min-height: 104px; flex-direction: column; align-items: stretch; overflow: hidden; padding: 0; }
-	.rb-style-option > img { display: block; width: 100%; height: 82px; object-fit: contain; background: #f4eee6; }
-	.rb-style-option > span, .rb-crown-option > span { display: block; padding: 8px 2px; font: 11px/17px 'Sarala', var(--font-body, sans-serif); text-align: center; }
-	.rb-style-option small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-	.rb-panel :global(.rb-option-check) { position: absolute; top: 5px; right: 5px; width: 15px; height: 15px; padding: 2px; border-radius: 50%; background: #a78a42; color: #fff; }
-	.rb-segments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
-	.rb-segments button { min-height: 44px; padding: 7px 3px; font: 11px 'Sarala', var(--font-body, sans-serif); }
-	.rb-crown-option { min-height: 91px; }
-	.rb-crown-option > img { display: block; width: 100%; height: 58px; object-fit: contain; mix-blend-mode: multiply; background: #fafafa; }
-	.rb-shape-option { display: flex; min-height: 85px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 4px; }
-	.rb-shape-option > img { width: 34px; height: 34px; object-fit: contain; mix-blend-mode: multiply; }
-	.rb-shape-option > span { font: 11px 'Sarala', var(--font-body, sans-serif); }
-	.rb-carats button { min-height: 53px; padding: 8px 4px; font: 14px 'Sarala', var(--font-body, sans-serif); }
-	.rb-carats small { display: inline; margin-left: 3px; color: #777; font-size: 10px; }
-	.rb-help { display: flex; align-items: flex-start; gap: 9px; padding: 12px; border-radius: 3px; background: #f8f6f0; color: #9b8347; }
-	.rb-help :global(svg) { flex-shrink: 0; margin-top: 2px; }
-	.rb-help p { color: #7b7567; font-size: 11px; line-height: 18px; }
-	.rb-metal-option { display: flex; min-height: 112px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px 3px 12px; font: 11px 'Sarala', var(--font-body, sans-serif); }
-	.rb-metal-swatch { width: 62px; height: 42px; object-fit: contain; mix-blend-mode: multiply; }
-	.rb-metal-option :global(svg) { position: absolute; top: 7px; right: 7px; color: #98792d; }
-	.rb-purity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	.rb-purity-grid button { display: flex; min-height: 84px; flex-direction: column; gap: 6px; padding: 15px 12px; text-align: left; }
-	.rb-purity-grid strong { font: 400 16px 'Sarala', sans-serif; }
-	.rb-purity-grid span { color: #777; font: 10px 'Sarala', var(--font-body, sans-serif); }
-	.rb-purity-grid :global(svg) { position: absolute; top: 17px; right: 9px; color: #98792d; }
+	.rb-panel legend { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 0; font-size: 14px; font-weight: 500; }
+	.rb-panel legend > span { color: var(--rb-muted); font-size: 11px; font-weight: 400; }
+	.rb-style-grid, .rb-crown-grid, .rb-metal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+	.rb-segments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+	.rb-purity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+	.rb-panel fieldset button { position: relative; display: flex; min-width: 0; min-height: 46px; align-items: center; justify-content: center; gap: 8px; padding: 12px 7px; border: 1px solid var(--rb-line); border-radius: 2px; background: #fff; color: var(--rb-ink); font-size: 12px; cursor: pointer; }
+	.rb-panel fieldset button.selected { border-color: var(--rb-ink); box-shadow: inset 0 0 0 1px var(--rb-ink); }
+	.rb-panel fieldset button:not(.selected):hover { border-color: #999; background: #fafafa; }
+	.rb-panel fieldset :is(.rb-style-option, .rb-crown-option, .rb-metal-option), .rb-purity-grid button { flex-direction: column; }
+	.rb-panel fieldset .rb-style-option { gap: 0; padding: 0 0 10px; overflow: hidden; border: 0; border-bottom: 1px solid var(--rb-line); border-radius: 0; }
+	.rb-panel fieldset .rb-style-option.selected { box-shadow: 0 1px 0 var(--rb-ink); }
+	.rb-style-option img { width: 100%; height: 100px; object-fit: contain; background: #f5f5f5; }
+	.rb-style-option > span { padding-top: 9px; font-size: 11px; }
+	.rb-panel :global(.rb-option-check) { position: absolute; top: 7px; right: 7px; padding: 3px; width: 18px; height: 18px; border-radius: 50%; background: #404040; color: #fff; }
+	.rb-crown-option img { width: 100%; height: 65px; object-fit: contain; mix-blend-mode: multiply; }
+	.rb-metal-option img { width: 60px; height: 45px; margin: 7px 0; object-fit: contain; }
+	.rb-purity-grid button { align-items: flex-start !important; padding: 16px !important; }
+	.rb-purity-grid strong { font-size: 16px; font-weight: 500; }
+	.rb-panel fieldset small { color: var(--rb-muted); font-size: 10px; font-weight: 400; }
 	.rb-field-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-	.rb-field-header label, .rb-engraving-field label { color: #424242; font: 13px 'Sarala', sans-serif; }
-	.rb-field-header > button { display: flex; min-height: 44px; align-items: center; gap: 5px; padding: 5px 0; border: 0; background: transparent; color: #8b6d28; font: 11px 'Sarala', var(--font-body, sans-serif); cursor: pointer; }
-	:global(.rb-size-select), :global(.rb-engraving-input) { height: 46px; border-color: #d8d2c3; border-radius: 4px; background: #fff; color: #404040; font: 16px 'Sarala', var(--font-body, sans-serif); box-shadow: none; }
-	:global(.rb-size-options) { font-family: 'Sarala', var(--font-body, sans-serif); }
-	.rb-field-note { margin-top: 7px !important; color: #777; font-size: 10px; line-height: 18px; }
-	.rb-engraving-field { margin-top: 26px; }
-	.rb-engraving-field label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
-	.rb-engraving-field label > span { color: #777; font: 10px/21px 'Sarala', var(--font-body, sans-serif); }
+	.rb-field-header label, .rb-engraving-field label { font-size: 14px; font-weight: 500; }
+	:global(.rb-size-select), :global(.rb-engraving-input) { height: 50px; border-color: #ccc; border-radius: 2px; background: #fff; color: #404040; font-size: 16px; box-shadow: none; }
+	.rb-field-note { margin-top: 8px !important; color: var(--rb-muted); font-size: 11px; }
+	.rb-engraving-field { margin-top: 28px; }
+	.rb-engraving-field label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+	.rb-engraving-field label span { color: var(--rb-muted); font-size: 11px; font-weight: 400; }
 	.rb-input-wrap { position: relative; }
-	:global(.rb-engraving-input) { padding-right: 53px; }
-	.rb-input-wrap > span { position: absolute; top: 15px; right: 12px; color: #888; font-size: 10px; }
-	.rb-inscription { margin-top: 24px; padding: 25px 15px; border-top: 1px solid #e6dfcd; border-bottom: 1px solid #e6dfcd; background: #fbf9f3; text-align: center; }
-	.rb-inscription > span { color: #98814a; font-size: 8px; letter-spacing: 1.4px; }
-	.rb-inscription p { margin: 13px 0; color: #725a27; font: 400 25px 'Sarala', var(--font-body, sans-serif); overflow-wrap: anywhere; }
-	.rb-inscription small { color: #827a68; font-size: 10px; }
-	.rb-review-header { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; padding: 14px 0; }
-	.rb-review-header > span { display: grid; width: 30px; height: 30px; flex-shrink: 0; place-items: center; border: 1px solid #c5b075; border-radius: 50%; color: #94752c; }
-	.rb-review-header strong { color: #4b4434; font: 14px 'Sarala', sans-serif; }
-	.rb-review-header p { margin-top: 4px; color: #777; font-size: 11px; line-height: 18px; }
-	.rb-review { margin: 0 0 20px; }
-	.rb-review > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 15px 0; border-bottom: 1px solid var(--rb-line); }
-	.rb-review dt { color: #888; font-size: 10px; }
-	.rb-review dd { grid-column: 1; margin: 0; color: #48443c; font: 13px/1.6 'Sarala', sans-serif; overflow-wrap: anywhere; }
-	.rb-review button { grid-column: 2; grid-row: 1 / 3; align-self: center; min-height: 44px; padding: 6px; border: 0; background: transparent; color: #8b6d28; font: 11px 'Sarala', var(--font-body, sans-serif); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-	.rb-panel-footer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; flex-shrink: 0; gap: 12px; padding: 18px 23px 20px; border-top: 1px solid var(--rb-line); background: #fff; }
-	.rb-estimate { grid-column: 1; grid-row: 1; }
-	.rb-estimate > div > span { display: block; margin-bottom: 3px; color: #888; font-size: 10px; }
-	.rb-estimate strong { display: block; color: #303030; font: 400 26px/1.25 'Sarala', sans-serif; }
-	.rb-breakdown { grid-column: 2; grid-row: 1; align-self: end; }
-	.rb-breakdown > summary { display: flex; min-height: 35px; align-items: center; gap: 5px; color: #8b6d28; font-size: 10px; list-style: none; cursor: pointer; }
-	.rb-breakdown > summary::-webkit-details-marker { display: none; }
-	.rb-breakdown[open] summary :global(svg) { transform: rotate(180deg); }
-	.rb-breakdown > div { position: absolute; z-index: 6; right: 15px; bottom: calc(100% + 8px); left: 15px; padding: 18px; border: 1px solid #dfd7c3; border-radius: 4px; background: #fff; box-shadow: 0 6px 24px #40361c14; }
-	.rb-breakdown p { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: #777; font-size: 11px; line-height: 19px; }
-	.rb-breakdown b { color: #404040; font-weight: 400; white-space: nowrap; }
-	.rb-breakdown small { display: block; color: #888; font-size: 10px; line-height: 17px; }
-	.rb-step-actions { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 8px; }
-	:global(.rb-next) { flex: 1; min-width: 0; height: 46px; justify-content: space-between; gap: 10px; padding: 0 16px; border: 1px solid #ad8b37; border-radius: 4px; background: var(--rj-gold, #cca646); color: #302710; font: 13px 'Sarala', var(--font-body, sans-serif); box-shadow: none; }
-	:global(.rb-next:hover) { border-color: #9d7d2d; background: #bf9c42; }
-	:global(.rb-back) { width: 44px; height: 46px; flex-shrink: 0; padding: 0; border-color: #ded8c9; border-radius: 4px; background: #fff; color: #8a7750; box-shadow: none; }
-	:global(.rb-back:hover) { border-color: #b69a58; background: #faf7ef; }
-	.rb-status { grid-column: 1 / -1; color: #6e6656; font-size: 11px; line-height: 19px; }
-	.rb-status:empty { display: none; }
-	.rb-studio :is(button, summary, a):focus-visible { outline: 2px solid #876917; outline-offset: 3px; }
-	:global(.rb-dialog) { border-color: #d8cdb6; border-radius: 4px; background: #fff; color: #404040; font-family: 'Sarala', var(--font-body, sans-serif); }
-	:global(.rb-dialog h2) { font: 23px 'Sarala', sans-serif; letter-spacing: 0; }
-	:global(.rb-dialog button:focus-visible) { outline: 2px solid #876917; outline-offset: 3px; }
+	:global(.rb-engraving-input) { padding-right: 58px; }
+	.rb-input-wrap > span { position: absolute; top: 16px; right: 14px; color: var(--rb-muted); font-size: 11px; }
+	.rb-inscription { margin-top: 24px; padding: 24px 16px; background: #f7f7f7; text-align: center; }
+	.rb-inscription > span { color: var(--rb-muted); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+	.rb-inscription p { margin: 14px 0; font: italic 400 28px/1.4 var(--font-heading, Georgia, serif); font-family: var(--font-heading, Georgia, serif) !important; overflow-wrap: anywhere; }
+	.rb-inscription small { color: var(--rb-muted); font-size: 10px; }
+	.rb-review-title { margin: 32px 0 8px !important; font: 400 22px/1.3 var(--font-heading, Georgia, serif); }
+	.rb-review { margin: 0; }
+	.rb-review > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 15px 0; border-bottom: 1px solid var(--rb-line); }
+	.rb-review dt { color: var(--rb-muted); font-size: 11px; }
+	.rb-review dd { grid-column: 1; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+	.rb-review button { grid-column: 2; grid-row: 1 / 3; align-self: center; min-height: 44px; padding: 5px; border: 0; background: none; color: var(--rb-ink); font-size: 11px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+	.rb-design-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-top: 18px; }
+	.rb-design-tools button { font-size: 11px; }
+	.rb-panel-footer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; padding: 20px 0 12px; border-top: 1px solid var(--rb-line); background: #fff; }
+	.rb-estimate > span { display: block; margin-bottom: 5px; color: var(--rb-muted); font-size: 10px; }
+	.rb-estimate strong { font: 400 28px/1.2 var(--font-heading, Georgia, serif); font-family: var(--font-heading, Georgia, serif) !important; }
+	.rb-step-actions { display: flex; grid-column: 1 / -1; gap: 10px; }
+	:global(.rb-continue) { flex: 1; min-width: 0; height: 50px; justify-content: space-between; gap: 12px; padding: 0 20px; border: 1px solid #957025; border-radius: 5px; background: #957025; color: #fff; font-size: 13px; box-shadow: none; }
+	:global(.rb-continue:hover) { border-color: #805e1e; background: #805e1e; }
+	:global(.rb-back) { width: 50px; height: 50px; flex-shrink: 0; padding: 0; border-color: #ccc; border-radius: 2px; background: #fff; color: #404040; box-shadow: none; }
+	.rb-footer-note { grid-column: 1 / -1; color: var(--rb-muted); font-size: 10px; }
+	.rb-studio :is(button, a):focus-visible { outline: 2px solid #404040; outline-offset: 4px; }
+	:global(.rb-dialog), :global(.rb-popover) { --primary: 0 0% 25%; --primary-foreground: 0 0% 100%; --accent: 0 0% 96%; --accent-foreground: 0 0% 25%; --ring: 0 0% 25%; border-color: #ddd; border-radius: 4px; background: #fff; color: #404040; font-family: var(--font-body, sans-serif); }
+	:global(.rb-dialog) { width: calc(100% - 32px); max-height: calc(100svh - 32px); overflow-y: auto; }
+	:global(.rb-dialog h2) { font: 400 27px/1.3 var(--font-heading, Georgia, serif); letter-spacing: -.025em; }
+	:global(.rb-dialog input) { height: 46px; border-radius: 2px; box-shadow: none; }
 	:global(.rb-dialog button:not([data-dialog-close])) { min-height: 44px; }
-	.rb-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
-	.rb-size-tips { display: grid; gap: 14px; padding-left: 20px; color: #606060; font-size: 13px; line-height: 22px; }
-	.rb-size-tip { color: #707070; font-size: 12px; line-height: 21px; }
-	@media (max-width: 1250px) {
-		.rb-studio { padding-inline: 24px; }
-		.rb-workspace { grid-template-columns: 146px minmax(0, 1fr) 360px; }
-		.rb-progress { padding-inline: 7px; }
-		.rb-progress button { gap: 8px; padding-inline: 7px; }
-		.rb-step-icon { width: 28px; height: 32px; }
-		.rb-step-copy > span { font-size: 12px; }
-		.rb-preview-top { padding-inline: 20px; }
-		.rb-preview-top h2 { font-size: 19px; }
+	.rb-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+	.rb-size-tips { display: grid; gap: 12px; padding-left: 20px; color: #707070; font-size: 13px; line-height: 1.8; }
+	.rb-dialog-note, .rb-copy-status { color: #707070; font-size: 12px; line-height: 1.7; }
+	.rb-quote-form { display: grid; gap: 12px; }
+	.rb-label { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+	.rb-label span { color: #707070; font-size: 11px; }
+	.rb-quote-recap { display: grid; gap: 5px; padding: 16px 0; border-block: 1px solid #e5e5e5; }
+	.rb-quote-recap > span, .rb-quote-recap small { color: #707070; font-size: 11px; }
+	.rb-quote-recap strong { font-size: 13px; font-weight: 500; }
+	.rb-form-error { font-size: 12px; line-height: 1.7; }
+	.rb-quote-success { display: grid; justify-items: center; gap: 12px; padding: 20px 0; text-align: center; font-size: 13px; line-height: 1.7; }
+	@media (max-width: 1100px) {
+		.rb-studio { padding: 28px 32px 48px; }
+		.rb-workspace { gap: 28px; }
+		.rb-filters { flex-wrap: wrap; }
+		.rb-filter-label { display: none; }
+		:global(.rb-filter) { width: 160px; }
+		.rb-preview-top { padding: 22px 20px 10px; }
+		.rb-preview-top h2 { font-size: 24px; }
 		.rb-view-label { display: none; }
-		.rb-viewer-tools { padding-inline: 14px; }
+		.rb-viewer-tools { padding-inline: 20px; }
 		.rb-preview-mode { gap: 12px; }
-		.rb-preview-mode > button { font-size: 10px; }
-		.rb-view-tools > button { width: 31px; }
-		.rb-panel-body { padding-inline: 18px; }
-		.rb-panel-footer { padding-inline: 18px; }
+		.rb-preview-mode button { font-size: 10px; }
+		.rb-zoom button { width: 28px; }
+		.rb-preview-caption { margin-inline: 20px; flex-wrap: wrap; }
+		.rb-reference-note { padding-inline: 20px; }
+		.rb-style-grid, .rb-crown-grid, .rb-metal-grid { gap: 8px; }
+		.rb-style-option img { height: 80px; }
 	}
-	@media (max-width: 1000px) {
-		.rb-studio { padding-inline: 20px; }
-		.rb-header { min-height: 76px; }
-		.rb-header h1 { font-size: 27px; }
-		.rb-header-help { font-size: 11px; }
-		.rb-workspace { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); height: calc(100svh - 220px); min-height: 640px; }
-		.rb-progress { grid-column: 1 / -1; display: block; padding: 5px 8px; border-right: 0; border-bottom: 1px solid var(--rb-line); }
-		.rb-progress-label, .rb-rail-note, .rb-step-copy small { display: none; }
-		.rb-progress ol { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-		.rb-progress button { min-height: 53px; align-items: center; justify-content: center; gap: 8px; padding: 8px 4px; border: 1px solid transparent; border-radius: 4px; }
-		.rb-progress .current > button { border-color: #b99435; }
-		.rb-preview-column { grid-column: 1; grid-row: 2; }
-		.rb-panel { grid-column: 2; grid-row: 2; }
-	}
-	@media (max-width: 760px) {
-		.rb-studio { --rb-compact-view: clamp(220px, 33svh, 290px); padding: 0 0 25px; }
-		.rb-header { min-height: 75px; gap: 12px; padding: 0 16px; }
-		.rb-heading { gap: 10px; }
-		.rb-return { width: 27px; padding-right: 8px; }
-		.rb-header h1 { font-size: 25px; }
-		.rb-header .rb-eyebrow { font-size: 8px; line-height: 16px; }
-		.rb-header-help { display: none; }
-		.rb-header-actions { gap: 0; }
-		:global(.rb-reset) { min-height: 40px; padding: 8px 9px; font-size: 11px; }
-		.rb-workspace { display: flex; height: auto; min-height: 0; max-height: none; flex-direction: column; overflow: visible; border-right: 0; border-left: 0; }
-		.rb-progress { padding: 6px 8px; }
-		.rb-progress button { min-height: 64px; flex-direction: column; gap: 5px; padding: 6px 1px; }
-		.rb-step-icon { width: 25px; height: 25px; }
-		.rb-step-icon :global(svg) { width: 15px; height: 15px; }
-		.rb-step-copy > span { font-size: 11px; line-height: 18px; }
-		.rb-preview-column { position: sticky; z-index: 3; top: var(--rb-site-header); height: var(--rb-compact-view); min-height: var(--rb-compact-view); border-bottom: 1px solid var(--rb-line); }
-		.rb-preview-top { min-height: 44px; padding: 9px 16px 4px; }
-		.rb-preview-top p { display: none; }
-		.rb-preview-top h2 { font-size: 18px; }
-		.rb-view-label { display: flex; font-size: 7px; }
-		.rb-style-reference { padding: 0 35px; }
-		.rb-viewer-tools { min-height: 43px; padding: 0 12px; }
-		.rb-preview-mode { gap: 18px; }
-		.rb-preview-mode > button { min-height: 40px; font-size: 10px; }
-		.rb-view-tools > button { width: 34px; }
-		.rb-preview-caption { gap: 9px; padding: 9px 16px 6px; font-size: 10px; }
-		.rb-preview-caption > span:first-child { font-size: 11px; }
-		.rb-preview-caption > span:last-child { gap: 6px; }
-		.rb-preview-caption i { height: 9px; }
-		.rb-reference-note { padding: 0 16px 10px; font-size: 8px; line-height: 13px; }
-		.rb-panel { overflow: visible; border-left: 0; }
-		.rb-panel-body { overflow: visible; padding: 24px 20px; }
-		.rb-panel-heading h2 { scroll-margin-top: calc(var(--rb-site-header) + var(--rb-compact-view) + 24px); }
-		.rb-panel-footer { position: sticky; z-index: 4; bottom: 0; padding: 15px 20px 17px; box-shadow: 0 -5px 18px #40361c08; }
-		.rb-style-option > img { height: 82px; }
-		.rb-panel-heading { margin-bottom: 22px; }
-		.rb-panel-heading h2 { font-size: 23px; }
-		.rb-panel fieldset { margin-bottom: 23px; }
-		.rb-dialog-actions { flex-wrap: wrap; }
+	@media (max-width: 899px) {
+		.rb-workspace { grid-template-columns: minmax(0, 1fr); }
+		.rb-preview-column { position: relative; top: auto; }
+		.rb-canvas { height: 360px; }
+		.rb-view-label { display: block; }
+		.rb-style-option img { height: 130px; }
+		.rb-setting-gallery { gap: 24px 16px; }
+		.rb-card-title { font-size: 21px; }
+		.rb-card-detail { font-size: 11px; }
+		.rb-progress button { padding-inline: 12px; gap: 9px; }
+		.rb-progress :global(.rb-step-arrow) { display: none; }
 	}
 	@media (max-width: 639px) {
-		.rb-studio { --rb-site-header: 165px; --rb-compact-view: clamp(295px, 36svh, 325px); }
-		.rb-header h1 { font-size: 24px; }
-		.rb-step-copy > span { font-size: 10px; }
-		.rb-preview-top h2 { font-size: 17px; }
-		.rb-preview-top { min-height: 39px; padding-top: 7px; }
-		.rb-reference-note { display: none; }
-		.rb-panel-body { padding-inline: 16px; }
-		.rb-panel-footer { padding-inline: 16px; }
-		.rb-style-option > img { height: 75px; }
-		.rb-style-option > span { font-size: 11px; }
+		.rb-studio { --rb-site-header: 165px; --rb-compact-preview: 236px; padding: 20px 16px 40px; }
+		.rb-header { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+		.rb-header h1 { font-size: 31px; }
+		.rb-header .rb-intro { max-width: 310px; font-size: 12px; }
+		.rb-return { margin-bottom: 10px; }
+		.rb-header-actions { gap: 24px; }
+		.rb-header-actions button { min-height: 36px; font-size: 11px; }
+		.rb-progress button { min-height: 72px; flex-direction: column; gap: 3px; padding: 9px 4px; text-align: center; }
+		.rb-step-number { min-height: 22px; font-size: 10px; }
+		.rb-step-copy { flex: 0; }
+		.rb-step-copy b { font-size: 11px; }
+		.rb-step-copy small { display: none; }
+		.rb-gallery-heading { align-items: flex-start; flex-direction: column; gap: 10px; padding: 28px 0 20px; }
+		.rb-gallery-heading h2 { font-size: 27px; }
+		.rb-gallery-heading p:last-child { font-size: 12px; }
+		.rb-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 0; }
+		:global(.rb-filter), :global(.rb-sort), :global(.rb-search) { width: 100%; max-width: none; margin: 0; font-size: 11px; }
+		.rb-gallery-count { gap: 6px 12px; padding: 14px 0; font-size: 10px; }
+		.rb-gallery-count > span:nth-child(2) { max-width: 230px; }
+		.rb-setting-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
+		.rb-setting-photo { aspect-ratio: .9; }
+		.rb-card-action { gap: 5px; padding: 10px 8px; font-size: 9px; }
+		.rb-card-action :global(svg) { width: 12px; flex-shrink: 0; }
+		.rb-card-title { margin-top: 12px; font-size: 21px; }
+		.rb-card-detail { min-height: 34px; font-size: 10px; }
+		.rb-card-price { margin-top: 8px; font-size: 13px; }
+		.rb-setting-card { padding-bottom: 14px; }
+		.rb-selected-label { top: 8px; left: 8px; font-size: 8px; }
+		.rb-gallery-note { font-size: 10px; }
+		.rb-workspace { display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding-top: 24px; }
+		.rb-preview-column { position: sticky; z-index: 3; top: var(--rb-site-header); height: var(--rb-compact-preview); flex-shrink: 0; }
+		.rb-preview-top { flex-shrink: 0; padding: 10px 14px 4px; }
+		.rb-preview-top h2 { margin-top: 0; font-size: 18px; }
+		.rb-preview-top .rb-eyebrow { display: none; }
+		.rb-view-label { font-size: 7px; }
+		.rb-canvas { flex: 1; height: auto; min-height: 70px; }
+		.rb-style-reference { padding: 0 24px; }
+		.rb-canvas :global(.ring-preview img) { padding: 0 24px; }
+		.rb-viewer-tools { flex-shrink: 0; gap: 8px; padding: 0 12px; }
+		.rb-preview-mode { gap: 12px; }
+		.rb-preview-mode button { min-height: 32px; font-size: 9px; }
+		.rb-zoom { gap: 2px; }
+		.rb-zoom button { width: 28px; height: 30px; }
+		.rb-angles { flex-shrink: 0; gap: 18px; padding: 0 12px 3px; }
+		.rb-angles button { min-height: 26px; font-size: 8px; }
+		.rb-preview-caption { flex-shrink: 0; flex-wrap: nowrap; gap: 6px; margin-inline: 14px; padding: 7px 0; font-size: 10px; }
+		.rb-preview-caption > span:last-child { gap: 6px; font-size: 9px; }
+		.rb-reference-note { flex-shrink: 0; padding: 0 14px 8px; font-size: 8px; line-height: 1.4; }
+		.rb-panel-body { padding-bottom: 24px; }
+		.rb-panel-heading h2 { font-size: 27px; scroll-margin-top: calc(var(--rb-site-header) + var(--rb-compact-preview) + 24px); }
+		.rb-panel-heading p:last-child { font-size: 12px; }
+		.rb-back-gallery { margin-bottom: 14px; }
+		.rb-style-option img { height: 88px; }
+		.rb-style-option > span { font-size: 10px; }
+		.rb-panel fieldset button { font-size: 11px; }
+		.rb-panel fieldset .rb-crown-option { padding: 9px 3px; font-size: 10px; }
+		.rb-crown-option img { height: 55px; }
+		.rb-metal-option img { width: 54px; height: 40px; }
+		.rb-purity-grid button { padding: 14px !important; }
+		.rb-purity-grid strong { font-size: 15px; }
+		.rb-engraving-field label { flex-wrap: wrap; font-size: 13px; }
+		.rb-panel-footer { gap: 12px; padding: 16px 0 10px; }
+		.rb-estimate strong { font-size: 25px; }
+		.rb-footer-note { font-size: 9px; }
+		.rb-design-tools { gap: 4px 10px; }
+		.rb-design-tools button { gap: 6px; font-size: 10px; }
 	}
-	@media (max-width: 380px) {
-		.rb-header h1 { font-size: 22px; }
-		:global(.rb-reset) { width: 36px; padding: 0; font-size: 0; }
-		.rb-progress { padding-inline: 3px; }
-		.rb-preview-caption { padding-inline: 12px; font-size: 9px; }
-		.rb-preview-caption > span:first-child { font-size: 10px; }
-		.rb-preview-mode { gap: 11px; }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.rb-studio button { transition: none; }
-	}
+	@media (max-width: 360px) { .rb-studio { padding-inline: 12px; } .rb-header h1 { font-size: 28px; } .rb-setting-gallery { gap: 20px 10px; } .rb-card-action { font-size: 8px; } .rb-preview-caption > span:last-child { font-size: 8px; } }
+	@media (max-width: 639px) and (max-height: 740px) { .rb-preview-column { position: relative; top: auto; } }
+	@media (prefers-reduced-motion: reduce) { .rb-setting-photo > img { transition: none; } }
+	.rb-catalogue-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 30px 0 24px; }
+	.rb-catalogue-heading h2 { margin: 0; font: 400 28px/1.3 var(--font-heading, Georgia, serif); scroll-margin-top: 165px; }
+	.rb-catalogue-heading p { margin-top: 8px; color: #606060; font-size: 13px; }
+	.rb-catalogue-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0; border-block: 1px solid var(--rb-line); font-size: 12px; }
+	.rb-catalogue-toolbar form { display: flex; flex: 1; max-width: 470px; gap: 10px; }
+	:global(.rb-catalogue-search) { min-width: 0; height: 42px; border-radius: 5px; box-shadow: none; }
+	:global(.rb-catalogue-search-button) { height: 42px; border-radius: 5px; background: #957025; color: #fff; font-size: 12px; }
+	.rb-catalogue-item { min-width: 0; }
+	.rb-real-catalogue { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; padding-top: 24px; }
+	.rb-catalogue-error { display: flex; align-items: center; gap: 16px; padding: 20px 0; font-size: 12px; }
+	.rb-catalogue-empty { padding: 60px 0; color: #606060; text-align: center; }
+	.rb-catalogue-pagination { display: flex; align-items: center; justify-content: center; gap: 22px; padding-top: 32px; font-size: 12px; }
+	.rb-catalogue-pagination :global(button) { min-height: 42px; background: #fff; color: #404040; }
+	.rb-original-ring { padding: 24px; }
+	.rb-original-photo { display: block; width: 100%; aspect-ratio: 1; }
+	.rb-original-photo img { width: 100%; height: 100%; object-fit: contain; }
+	.rb-original-ring h2 { margin: 8px 0 10px; font: 400 24px/1.35 var(--font-heading, Georgia, serif); overflow-wrap: anywhere; }
+	.rb-original-ring > p:not(.rb-eyebrow), .rb-original-ring > span { color: #606060; font-size: 11px; overflow-wrap: anywhere; }
+	.rb-original-note { margin-top: 18px !important; padding-top: 14px; border-top: 1px solid var(--rb-line); line-height: 1.7; }
+	.rb-catalogue-quote-note { max-width: 140px; align-self: end; color: #606060; font-size: 10px; text-align: right; }
+	@media (max-width: 1100px) { .rb-real-catalogue { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 16px; } }
+	@media (max-width: 767px) { .rb-real-catalogue { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; } .rb-catalogue-heading { align-items: flex-start; flex-direction: column; gap: 12px; } .rb-catalogue-toolbar { flex-wrap: wrap; gap: 12px; } .rb-catalogue-toolbar form { order: 2; flex-basis: 100%; max-width: none; } .rb-catalogue-toolbar > .rb-text-link { margin-left: auto; font-size: 11px; } .rb-catalogue-heading h2 { font-size: 26px; } }
+	@media (max-width: 639px) { .rb-preview-column:has(.rb-original-ring) { position: relative; top: auto; height: auto; } .rb-original-ring { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 16px; padding: 16px; } .rb-original-ring > .rb-eyebrow { grid-column: 1 / -1; } .rb-original-photo { grid-column: 1; grid-row: 2 / 6; } .rb-original-ring h2 { margin: 0; font-size: 17px; } .rb-original-note { grid-column: 1 / -1; margin-top: 4px !important; } .rb-original-ring > .rb-text-link { grid-column: 1 / -1; } .rb-catalogue-pagination { gap: 12px; font-size: 10px; } .rb-catalogue-pagination :global(button) { padding-inline: 10px; font-size: 11px; } }
+
+ .rb-selections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--rb-line); }
+ .rb-selections article { display: flex; min-width: 0; align-items: center; gap: 20px; padding: 18px 22px; border: 1px solid #d9c89e; border-radius: 10px; background: #fbf8f1; }
+ .rb-selections article:only-child { grid-column: 1 / -1; }
+ .rb-selections img { width: 80px; height: 80px; flex-shrink: 0; object-fit: contain; border: 1px solid #eee7da; border-radius: 6px; background: #fff; }
+ .rb-selections article > div { display: grid; min-width: 0; gap: 6px; }
+ .rb-selections small { display: flex; align-items: center; gap: 6px; color: #75551c; font-size: 11px; font-weight: 500; }
+ .rb-selections strong { font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+ .rb-selections span { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+ .rb-selections button { min-height: 36px; padding: 0; border: 0; background: none; color: #404040; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+ .rb-catalogue-item { display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid #f0e9da; border-radius: 12px; background: #fff; color: #404040; text-align: left; cursor: pointer; }
+ .rb-catalogue-item:hover { border-color: #957025; }
+ .rb-catalogue-item > img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+ .rb-catalogue-title { margin: 16px 16px 8px; font-size: 15px; line-height: 1.6; }
+ .rb-catalogue-meta { margin: 0 16px 18px; color: #606060; font-size: 10px; overflow-wrap: anywhere; }
+ .rb-catalogue-choose { display: flex; width: calc(100% - 32px); justify-content: space-between; align-items: center; min-height: 44px; margin: auto 16px 4px; border-top: 1px solid #e5e5e5; font-size: 12px; }
+ @media (max-width: 639px) { .rb-selections { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rb-selections article { gap: 12px; padding: 14px; } .rb-selections img { width: 64px; height: 64px; } .rb-catalogue-title { margin: 12px 12px 8px; font-size: 12px; } .rb-catalogue-meta { margin: 0 12px 12px; font-size: 9px; } .rb-catalogue-choose { width: calc(100% - 24px); margin-inline: 12px; font-size: 11px; } }
 </style>
