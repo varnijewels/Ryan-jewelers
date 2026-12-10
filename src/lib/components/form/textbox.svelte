@@ -42,7 +42,7 @@
 
 <FormTextboxRenderer {error} {schema} {validityChange} {initialType} {validateOnChange}>
 	{#snippet content({ showPassword, type, touched, validationError, isValid, handleInput, togglePassword })}
-		<div class="mb-3 space-y-2">
+		<div class="rj-textbox mb-3 space-y-2">
 			<Label for={props.id} class="block text-sm font-medium">
 				{label}
 				{#if optional}<span class="text-xs text-muted-foreground">(Optional)</span>{/if}
@@ -62,7 +62,7 @@
 				/>
 
 				{#if initialType === 'password'}
-					<button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 transform" onclick={togglePassword}>
+					<button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} class="absolute right-3 top-1/2 -translate-y-1/2 transform" onclick={togglePassword}>
 						{#if showPassword}
 							<EyeOff class="h-4 w-4 text-gray-500 hover:text-gray-700" />
 						{:else}

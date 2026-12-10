@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { homeCollections } from '../src/lib/theme/ryans-jewels/home-collections.js'
 
-const products = ['Ring', 'Earrings', 'Pendant'].flatMap((type, category) => Array.from({length: 12}, (_, index) => ({ id: `${category}-${index}`, slug: `${type}-${index}`, title: `Diamond ${type} ${index}`, sku: `RJ-${['R','E','P'][category]}-${index}-WG-14K`, popularity: 12-index, createdAt: `2026-11-${String(index+1).padStart(2,'0')}` })))
+const products = ['Ring', 'Earrings', 'Pendant', 'Watch'].flatMap((type, category) => Array.from({length: 12}, (_, index) => ({ id: `${category}-${index}`, slug: `${type}-${index}`, title: `Diamond ${type} ${index}`, sku: `RJ-${['R','E','P','W'][category]}-${index}-WG-14K`, popularity: 12-index, createdAt: `2026-11-${String(index+1).padStart(2,'0')}` })))
 
 describe('Homepage collection merchandising', () => {
 	it('fills every requested collection from real category products', () => {
 		const rows=homeCollections(products)
-		for(const key of ['rings','earrings','pendants','bestSellers','topSelling','trending'] as const) {
+		for(const key of ['rings','earrings','pendants','watches','bestSellers','topSelling','trending'] as const) {
 			expect(rows[key]).toHaveLength(12)
 			expect(rows[key].every(product => products.includes(product))).toBe(true)
 		}
 		expect(rows.rings.every(product => product.title.includes('Ring'))).toBe(true)
 		expect(rows.earrings.every(product => product.title.includes('Earrings'))).toBe(true)
 		expect(rows.pendants.every(product => product.title.includes('Pendant'))).toBe(true)
+		expect(rows.watches.every(product => product.title.includes('Watch'))).toBe(true)
 	})
 	it('shows one card per design while its card retains all metal choices', () => {
 		const variant={...products[0],id:'yellow',slug:'yellow-ring',sku:'RJ-R-0-YG-10K'}

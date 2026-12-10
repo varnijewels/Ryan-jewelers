@@ -594,11 +594,6 @@ body:has([data-theme='ryans-jewels']) :is(.rj-brand-name, .rj-foot-brand-name) {
 		max-width: none;
 	}
 
-	.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-auth-frame {
-		width: 100%;
-		max-width: none;
-	}
-
 	.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-about {
 		--about-gutter: var(--rj-page-gutter);
 	}
@@ -644,14 +639,14 @@ body:has([data-theme='ryans-jewels']) :is(.rj-brand-name, .rj-foot-brand-name) {
 	color: #3d443b;
 	border-bottom-color: #e4e6dd;
 }
-.theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) :is(.rj-santa-cap, .rj-santa-scene) {
+.theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) .rj-santa-scene {
 	display: none;
 }
 .theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) .rj-header-inner {
 	min-height: 88px;
 }
-.theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) .rj-brand-name {
-	font-size: 31px;
+.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-header .rj-brand-name {
+	font-size: 30px;
 	letter-spacing: .035em;
 }
 .theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) :is(.rj-menu, .rj-menu-list) {
@@ -664,7 +659,7 @@ body:has([data-theme='ryans-jewels']) :is(.rj-brand-name, .rj-foot-brand-name) {
 	background: #f4f4ef;
 }
 @media (max-width: 767px) {
-	.theme-ryans-jewels[data-theme='ryans-jewels']:has(.rj-header) .rj-brand-name { font-size: clamp(16px, calc(9vw - 12.8px), 25px); letter-spacing: .015em; }
+	.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-header .rj-brand-name { font-size: clamp(16px, calc(9vw - 12.8px), 25px); letter-spacing: .015em; }
 }
 
 /* The homepage and listing share the same Ryan product card design. */

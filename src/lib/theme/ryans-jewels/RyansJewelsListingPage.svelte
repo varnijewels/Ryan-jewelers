@@ -158,7 +158,7 @@
  .listing-breadcrumbs a { color: inherit; text-decoration: none; }
  .listing-breadcrumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
  .listing-breadcrumbs span { color: var(--plp-ink); }
- .category-banner { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(360px, 24vw, 520px); overflow: hidden; background: var(--banner-color); color: #fff8ee; }
+ .category-banner { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(360px, 24vw, 520px); overflow: hidden; border-radius: 12px; background: var(--banner-color); color: #fff8ee; }
  .category-banner::after { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, color-mix(in srgb, var(--banner-color) 80%, transparent), color-mix(in srgb, var(--banner-color) 68%, transparent) 32%, color-mix(in srgb, var(--banner-color) 18%, transparent) 58%, transparent 78%); content: ''; }
  .banner-copy { position: relative; width: min(55%, 760px); padding: 44px; }
  .eyebrow { margin: 0 0 14px; color: #fff0d9; font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }

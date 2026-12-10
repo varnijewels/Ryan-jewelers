@@ -2,6 +2,7 @@
 	import { navigating } from '$app/state'
 	import { onMount } from 'svelte'
 	import { fade } from 'svelte/transition'
+	import RjBrandName from './RjBrandName.svelte'
 
 	let starting = $state(false)
 	let visible = $state(false)
@@ -30,7 +31,7 @@
 {#if visible}
 	<div class="rj-page-loader" role="status" aria-live="polite" aria-label="Loading page" transition:fade={{ duration: reduceMotion ? 0 : 140 }}>
 		<div class="loader-mark">
-			<img src="/ryans-jewels/logo.webp" width="46" height="46" alt="" />
+			<RjBrandName />
 			<span class="loader-track" aria-hidden="true"><span></span></span>
 		</div>
 	</div>
@@ -38,8 +39,7 @@
 
 <style>
 	.rj-page-loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(255 254 251 / 88%); cursor: progress; }
-	.loader-mark { display: flex; flex-direction: column; align-items: center; gap: 22px; }
-	img { display: block; width: 46px; height: 46px; object-fit: contain; }
+	.loader-mark { --rj-brand-size: clamp(18px, 3.5vw, 22px); --rj-brand-letter-spacing: .035em; padding: 20px 24px 0; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 	.loader-track { display: block; width: 72px; height: 2px; overflow: hidden; background: #eae2cf; }
 	.loader-track span { display: block; width: 30px; height: 100%; background: #b28b35; animation: loading 1.25s ease-in-out infinite; }
 	@keyframes loading { 0% { transform: translateX(-30px); } 100% { transform: translateX(72px); } }

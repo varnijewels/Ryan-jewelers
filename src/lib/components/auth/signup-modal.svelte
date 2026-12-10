@@ -7,6 +7,7 @@
 	import { SignupRenderer } from '$lib/core/composables/index.js'
 	import { page } from '$app/state'
 	import RyansJewelsAuthPopupShell from '$lib/theme/ryans-jewels/RyansJewelsAuthPopupShell.svelte'
+	import RjBrandName from '$lib/theme/ryans-jewels/RjBrandName.svelte'
 
 	let { show = $bindable(), manageHistory = true } = $props()
 
@@ -33,31 +34,22 @@
 		<Modal
 			bind:show
 			{manageHistory}
-			rounded={false}
+			rounded
 			hideHeader
 			hideFooter
 			useMaxHeight
-			class="p-0 max-sm:h-screen max-sm:w-screen max-sm:!rounded-none"
+			class="p-0"
 			hAuto
 			wAuto
 		>
 			<RyansJewelsAuthPopupShell>
 			<div
-				class="flex max-h-[100dvh] w-full transform flex-col gap-5 overflow-y-auto bg-transparent p-6 transition-all max-sm:min-h-[100dvh] max-sm:px-5 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:pt-[max(1rem,env(safe-area-inset-top))] sm:max-h-[calc(100dvh-32px)] sm:p-8"
+				class="rj-auth-content"
 			>
 				<!-- Close Icon -->
-				<div class="z-50 flex min-h-11 shrink-0 items-center justify-between sm:absolute sm:right-5 sm:top-5 sm:justify-end">
-					<AuthButton type="login" extraqueries={{ redirect: checkoutReturnTo() }}>
-						<Button
-							type="button"
-							variant="ghost"
-							class="-ml-3 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-gray-600 hover:text-gray-950 dark:text-gray-300 dark:hover:text-white sm:hidden"
-						>
-							<ArrowLeft class="h-4 w-4" />
-							Login
-						</Button>
-					</AuthButton>
+				<div class="rj-auth-close">
 					<button
+						type="button"
 						aria-label="Close modal button"
 						class="inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
 						onclick={closeModal}
@@ -66,21 +58,16 @@
 					</button>
 				</div>
 
-				<div class="flex shrink-0 flex-col items-center space-y-3 text-center max-sm:pt-3">
-					<div class="mb-1 flex h-11 items-center justify-center">
-						<img src="/ryans-jewels/logo.webp" alt="Ryan Jewelers" class="h-10 max-w-[190px] object-contain" />
-					</div>
-					<div class="space-y-2">
-						<h1 class="text-3xl font-bold tracking-tight text-gray-950 dark:text-white">Create account</h1>
-						<p class="mx-auto max-w-[31ch] text-sm leading-6 text-gray-600 dark:text-gray-300">
-							Save your details for faster checkout and easier order tracking.
-						</p>
-					</div>
-				</div>
-
-				<form class="space-y-4" onsubmit={handleSubmit} aria-label="Sign up form">
-					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<header class="rj-auth-header">
+					<div class="auth-wordmark"><RjBrandName /></div>
+					<span class="auth-heading-label">A little more personal</span>
+					<h1>Create account</h1>
+					<p>Save your favourites and track your orders.</p>
+				</header>
+				<form class="rj-signup-form" onsubmit={handleSubmit} aria-label="Sign up form">
+					<div class="rj-name-row">
 						<Textbox
+							id="signup-firstName"
 							name="firstName"
 							bind:value={info.firstName}
 							placeholder="John"
@@ -92,6 +79,7 @@
 							autocomplete="given-name"
 						/>
 						<Textbox
+							id="signup-lastName"
 							name="lastName"
 							bind:value={info.lastName}
 							placeholder="Doe"
@@ -105,7 +93,8 @@
 					</div>
 
 					<Textbox
-						name="email"
+						id="signup-email"
+							name="email"
 						type="email"
 						bind:value={info.email}
 						placeholder="you@example.com"
@@ -117,8 +106,9 @@
 						autocomplete="email"
 					/>
 
-					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div class="rj-password-row">
 						<Textbox
+							id="signup-password"
 							name="password"
 							type="password"
 							bind:value={info.password}
@@ -132,6 +122,7 @@
 						/>
 
 						<Textbox
+							id="signup-confirmPassword"
 							name="confirmPassword"
 							type="password"
 							bind:value={info.confirmPassword}
@@ -146,7 +137,7 @@
 					</div>
 
 					<div
-						class="flex items-start gap-2 rounded-radius bg-gray-50 p-3 text-xs leading-5 text-gray-600 ring-1 ring-gray-100 dark:bg-gray-800/70 dark:text-gray-300 dark:ring-gray-700"
+						class="rj-password-note"
 					>
 						{#if passwordsMismatch}
 							<X class="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -159,7 +150,7 @@
 
 					<Button
 						type="submit"
-						class="h-14 w-full text-wrap px-4 py-2 text-base font-semibold shadow-sm transition-colors"
+						class="rj-auth-submit"
 						disabled={isLoading || passwordsMismatch}
 						aria-label={isLoading ? 'Creating account...' : passwordsMismatch ? 'Passwords do not match' : 'Create account'}
 					>
@@ -174,7 +165,7 @@
 					</Button>
 				</form>
 
-				<div class="space-y-2 text-center">
+				<div class="rj-auth-alternate">
 					<p class="text-sm text-gray-600 dark:text-gray-300">Already have an account?</p>
 					<AuthButton type="login" extraqueries={{ redirect: checkoutReturnTo() }}>
 						<Button

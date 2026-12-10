@@ -15,6 +15,7 @@
 	import { authService } from '$lib/core/services/index.js'
 	import { goto } from '$app/navigation'
 	import RyansJewelsAuthPopupShell from '$lib/theme/ryans-jewels/RyansJewelsAuthPopupShell.svelte'
+	import RjBrandName from '$lib/theme/ryans-jewels/RjBrandName.svelte'
 
 	let { show = $bindable(false), manageHistory = true } = $props()
 
@@ -172,21 +173,22 @@
 <Modal
 	bind:show
 	{manageHistory}
-	rounded={false}
+	rounded
 	hideHeader
 	hideFooter
 	useMaxHeight
-	class="p-0 max-sm:h-screen max-sm:w-screen max-sm:!rounded-none"
+	class="p-0"
 	hAuto
 	wAuto
 >
 	<RyansJewelsAuthPopupShell>
 	<div
-		class="w-full transform space-y-6 bg-transparent p-6 transition-all max-sm:min-h-[100dvh] max-sm:px-5 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:pt-[max(1rem,env(safe-area-inset-top))] sm:p-8"
+		class="rj-auth-content"
 	>
 		<!-- Close Icon -->
-		<div class="z-50 flex min-h-11 items-center justify-end sm:absolute sm:right-5 sm:top-5">
+		<div class="rj-auth-close">
 			<button
+				type="button"
 				aria-label="Close modal button"
 				class="inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
 				onclick={() => {
@@ -199,55 +201,27 @@
 		</div>
 
 		{#if loginModule.step === 1}
-			<div class="flex flex-col items-center space-y-3 pb-2 text-center max-sm:pt-5">
-				<div class="mb-1 flex h-11 items-center justify-center">
-					<img src="/ryans-jewels/logo.webp" alt="Ryan Jewelers" class="h-10 max-w-[190px] object-contain" />
-				</div>
-				<div class="space-y-2">
-					<h1 class="text-3xl font-bold tracking-tight text-gray-950 dark:text-white">Welcome back</h1>
-					<p class="mx-auto max-w-[30ch] text-sm leading-6 text-gray-600 dark:text-gray-300">{loginPrompt}</p>
-				</div>
-			</div>
+			<header class="rj-auth-header">
+				<div class="auth-wordmark"><RjBrandName /></div>
+				<span class="auth-heading-label">Your Ryan account</span>
+				<h1>Welcome back</h1>
+				<p>{loginPrompt}</p>
+			</header>
 			<form
 				onsubmit={async (e) => {
 					await handleLogin(e)
 				}}
-				class="flex flex-col space-y-5 max-sm:pt-2"
+				class="rj-auth-form"
 			>
-				<div class="space-y-4">
-					<div class="space-y-4">
+				<div class="rj-login-body">
+					<div class="rj-login-fields">
 						{#if !page.data.store?.loginType || page.data.store?.loginType == 'BOTH'}
-							<div class="relative flex w-full rounded-radius bg-gray-100/80 p-1.5 shadow-inner dark:bg-gray-800/80">
-								<!-- Active Background Indicator -->
-								<div
-									class="absolute left-1.5 top-1.5 flex h-[calc(100%-12px)] w-[calc(50%-6px)] rounded-radius bg-white shadow-sm transition-transform duration-300 ease-in-out dark:bg-gray-700"
-									style:transform={loginModule.isPhoneNumber ? 'translateX(0)' : 'translateX(100%)'}
-								></div>
-
-								<button
-									type="button"
-									class="relative z-10 flex min-h-11 flex-1 items-center justify-center gap-2 rounded-radius py-2.5 text-sm font-semibold transition-colors {loginModule.isPhoneNumber
-										? 'text-gray-900 dark:text-white'
-										: 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}"
-									onclick={() => !loginModule.isPhoneNumber && loginModule.switchLoginType()}
-								>
-									<Phone class="h-4 w-4" />
-									Phone
-								</button>
-
-								<button
-									type="button"
-									class="relative z-10 flex min-h-11 flex-1 items-center justify-center gap-2 rounded-radius py-2.5 text-sm font-semibold transition-colors {!loginModule.isPhoneNumber
-										? 'text-gray-900 dark:text-white'
-										: 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}"
-									onclick={() => loginModule.isPhoneNumber && loginModule.switchLoginType()}
-								>
-									<Mail class="h-4 w-4" />
-									Email
-								</button>
+							<div class="rj-auth-switch" aria-label="Choose a sign in method">
+								<button type="button" class:active={loginModule.isPhoneNumber} aria-pressed={loginModule.isPhoneNumber} onclick={() => !loginModule.isPhoneNumber && loginModule.switchLoginType()}><Phone size={16} aria-hidden="true" />Phone</button>
+								<button type="button" class:active={!loginModule.isPhoneNumber} aria-pressed={!loginModule.isPhoneNumber} onclick={() => loginModule.isPhoneNumber && loginModule.switchLoginType()}><Mail size={16} aria-hidden="true" />Email</button>
 							</div>
 						{/if}
-						<div class="mt-2 space-y-2">
+						<div class="rj-login-field">
 							<Label for="identifier" class="mb-1 block text-sm font-semibold text-gray-800 dark:text-gray-200">
 								{#if loginModule.identifier.length === 0}
 									{#if page.data.store?.loginType === 'PHONE'}
@@ -263,6 +237,7 @@
 							</Label>
 							{#key loginModule.isPhoneNumber}
 								<Textbox
+									id="identifier"
 									name="identifier"
 									bind:value={loginModule.identifier}
 									placeholder={loginModule.isPhoneNumber ? '+91234567890' : 'johndoe@gmail.com'}
@@ -292,9 +267,10 @@
 						</div>
 
 						{#if !loginModule.isPhoneNumber}
-							<div class="space-y-2">
+							<div class="rj-login-field">
 								<Label for="password" class="text-sm font-medium text-gray-700 dark:text-gray-300">Password</Label>
 								<Textbox
+									id="password"
 									name="password"
 									type="password"
 									bind:value={loginModule.password}
@@ -307,7 +283,7 @@
 						{/if}
 					</div>
 					{#if !loginModule.isPhoneNumber}
-						<div class="flex items-center justify-center gap-2">
+						<div class="auth-forgot-row">
 							<!-- <div>
 							{#if env.PUBLIC_IS_DEMO_MODE}
 								<Button
@@ -330,7 +306,7 @@
 
 					<Button
 						type="submit"
-						class="mt-2 h-14 w-full text-wrap px-4 py-2 text-base font-semibold shadow-sm transition-colors"
+						class="rj-auth-submit"
 						disabled={userState.loading || loginModule.isLoading}
 					>
 						{#if loginModule.isPhoneNumber && (loginModule.isLoading || userState.loading)}
@@ -345,7 +321,7 @@
 					</Button>
 
 					{#if loginModule.showSignupButton && page.data.store?.loginType !== 'PHONE'}
-						<div class="pt-2 text-center">
+						<div class="rj-auth-alternate">
 							<p class="text-sm text-gray-500 dark:text-gray-400">
 								New to {page?.data?.store?.name}?
 								<AuthButton type="signup" extraqueries={{ redirect: checkoutReturnTo() }} class="ml-1 font-semibold text-gray-900 hover:underline dark:text-white">Create an account</AuthButton>
@@ -353,7 +329,7 @@
 						</div>
 					{/if}
 
-					<div class="space-y-1 pt-1.5 text-center text-xs leading-5 text-gray-500 dark:text-gray-400">
+					<div class="rj-auth-terms">
 						<p>
 							By continuing, you agree to our
 							<a href="/terms-and-conditions" class="font-medium text-gray-700 hover:underline dark:text-gray-300" onclick={() => (show = false)}

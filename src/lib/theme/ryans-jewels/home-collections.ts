@@ -18,6 +18,7 @@ export function homeCollections(products: any[] = []) {
 		rings: filterProductsByCategory(catalog, 'Rings').slice(0, 12),
 		earrings: filterProductsByCategory(catalog, 'Earrings').slice(0, 12),
 		pendants: filterProductsByCategory(catalog, 'Pendants').slice(0, 12),
+		watches: filterProductsByCategory(catalog, 'Watches').slice(0, 12),
 		bestSellers: ranked.slice(0, 12),
 		topSelling: ranked.slice(12, 24),
 		trending: interleaveProductCategories(newest).slice(0, 12)

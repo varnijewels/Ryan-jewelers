@@ -63,7 +63,8 @@ const productCategoryPatterns: Record<string, RegExp> = {
 	Pendants: /\bpendants?\b/i,
 	Earrings: /\bearrings?\b/i,
 	Bracelets: /\bbracelets?\b/i,
-	Necklaces: /\bnecklaces?\b/i
+	Necklaces: /\bnecklaces?\b/i,
+	Watches: /\bwatch(?:es)?\b/i
 }
 
 function productCategoryText(product: any) {

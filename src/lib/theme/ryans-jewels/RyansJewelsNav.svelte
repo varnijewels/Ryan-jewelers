@@ -11,6 +11,7 @@
 	import RjCartDrawer from './RjCartDrawer.svelte'
 	import RjRingBuilderIcon from './RjRingBuilderIcon.svelte'
 	import RjSearch from './RjSearch.svelte'
+	import RjBrandName from './RjBrandName.svelte'
 	import { menuChildren, menuHref, menuLabel, resolveAdminMenu } from './admin-menu.js'
 
 	let {
@@ -46,8 +47,6 @@
 	const activeUser = $derived(userState?.user?.role ? userState.user : (page.data as any)?.user)
 	const isLoggedIn = $derived(!!activeUser?.role)
 	const resolvedMenu = $derived(resolveAdminMenu([...catalogMegaMenu, ...nav.information], [], nav.home, []))
-	const homeLabel = $derived(menuLabel(resolvedMenu.home))
-	const homeHref = '/'
 </script>
 
 <svelte:window onscroll={() => (openMega = null)} />
@@ -83,8 +82,7 @@
 
 			<a class="rj-brand" href="/" aria-label="{nav.brandName} home">
 				<span class="rj-brand-mark">
-					<img class="rj-santa-cap" src="/ryans-jewels/header/santa-hat-pinterest-cutout-v3.webp" width="192" height="162" alt="" aria-hidden="true" />
-					<span class="rj-brand-name">{nav.brandName}</span>
+					<RjBrandName />
 					<span class="rj-santa-scene" aria-hidden="true">
 						<span class="rj-santa-actor">
 							<span class="rj-santa-frames"><img class="rj-santa-sleigh" src="/ryans-jewels/header/santa-gallop-v2.webp" width="2496" height="104" alt="" /></span>
@@ -161,9 +159,6 @@
 		<!-- Row 2 -->
 		<div class="rj-row-menu">
 			<nav class="rj-menu" aria-label="Main navigation">
-				<a class="rj-menu-home" href={homeHref} aria-current={pathname === homeHref ? 'page' : undefined} onmouseenter={() => (openMega = null)}>
-					{homeLabel}
-				</a>
 				<div class="rj-menu-list">
 					{#each resolvedMenu.items as item, index}
 						{@const label = menuLabel(item)}
@@ -311,39 +306,6 @@
 		text-decoration: none;
 	}
 	.rj-brand-mark { position: relative; display: inline-flex; align-items: center; }
-	.rj-santa-cap {
-		position: absolute;
-		z-index: 1;
-		top: -27px;
-		left: -10px;
-		width: 46px;
-		height: 39px;
-		object-fit: contain;
-		transform: rotate(8deg);
-		transform-origin: 60% 86%;
-		filter: drop-shadow(0 1px 0.5px #49352126);
-		animation: rj-cap-arrive 3.6s ease-in-out both;
-		pointer-events: none;
-	}
-	.rj-brand:is(:hover, :focus-visible) .rj-santa-cap { animation: rj-cap-greet 1.8s ease-in-out both; }
-	@keyframes rj-cap-arrive {
-		0% { transform: translateY(-3px) rotate(11deg); }
-		25% { transform: translateY(0.6px) rotate(7deg); }
-		55% { transform: translateY(0) rotate(9deg); }
-		100% { transform: translateY(0) rotate(8deg); }
-	}
-	@keyframes rj-cap-greet {
-		0%, 100% { transform: rotate(8deg); }
-		30% { transform: rotate(5deg); }
-		65% { transform: rotate(11deg); }
-	}
-	.rj-brand-name {
-		color: #ac8735;
-		font: 400 20px/1.2 'Inria Serif', Georgia, serif;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		white-space: nowrap;
-	}
 	.rj-burger {
 		display: none;
 	}
@@ -455,7 +417,6 @@
 		align-items: center;
 		flex-shrink: 0;
 	}
-	.rj-menu-home,
 	.rj-menu-item {
 		display: flex;
 		align-items: center;
@@ -466,7 +427,6 @@
 		white-space: nowrap;
 		text-decoration: none;
 	}
-	.rj-menu-home:hover,
 	.rj-menu-item:hover {
 		text-decoration: underline;
 		text-underline-offset: 5px;
@@ -607,12 +567,6 @@
 		.rj-santa-actor { height: 42px; }
 		.rj-santa-frames { height: 20px; }
 		.rj-santa-landing { left: 3px; width: 52px; height: 32px; }
-		.rj-santa-cap {
-			top: -20px;
-			left: -8px;
-			width: 38px;
-			height: 32px;
-		}
 		.rj-shortcuts {
 			grid-area: shortcuts;
 			justify-content: space-between;
@@ -630,9 +584,6 @@
 		}
 	}
 	@media (max-width: 767px) {
-		.rj-brand-name {
-			font-size: 18px;
-		}
 		.rj-utility {
 			grid-template-columns: 1fr auto;
 			padding: 0 24px;
@@ -664,13 +615,7 @@
 		}
 
 	}
-	@media (max-width: 389px) {
-		.rj-brand-name {
-			font-size: 16px;
-		}
-	}
 	@media (prefers-reduced-motion: reduce) {
-		.rj-santa-cap,
 		.rj-santa-actor,
 		.rj-santa-actor::after,
 		.rj-santa-frames,
@@ -678,7 +623,6 @@
 		.rj-santa-turning,
 		.rj-santa-turn-sprite,
 		.rj-santa-landing,
-		.rj-santa-landing-sprite,
-		.rj-brand:is(:hover, :focus-visible) .rj-santa-cap { animation: none; }
+		.rj-santa-landing-sprite { animation: none; }
 	}
 </style>

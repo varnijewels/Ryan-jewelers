@@ -114,8 +114,8 @@
 	{#if loginModule.step === 1}
 		{#if !page.data.store?.loginType || page.data.store.loginType === 'BOTH'}
 			<div class="rj-auth-switch" aria-label="Choose a sign in method">
-				<button type="button" class:active={loginModule.isPhoneNumber} onclick={() => !loginModule.isPhoneNumber && loginModule.switchLoginType()}><Phone size={16} />Phone</button>
-				<button type="button" class:active={!loginModule.isPhoneNumber} onclick={() => loginModule.isPhoneNumber && loginModule.switchLoginType()}><Mail size={16} />Email</button>
+				<button type="button" class:active={loginModule.isPhoneNumber} aria-pressed={loginModule.isPhoneNumber} onclick={() => !loginModule.isPhoneNumber && loginModule.switchLoginType()}><Phone size={16} />Phone</button>
+				<button type="button" class:active={!loginModule.isPhoneNumber} aria-pressed={!loginModule.isPhoneNumber} onclick={() => loginModule.isPhoneNumber && loginModule.switchLoginType()}><Mail size={16} />Email</button>
 			</div>
 		{/if}
 
@@ -142,8 +142,7 @@
 			</button>
 		</form>
 
-		<div class="rj-auth-divider"><span>New to Ryan Jewelers?</span></div>
-		<a class="rj-auth-secondary" href={authHref('/auth/signup')}>Create your account</a>
+		<p class="rj-auth-alternate">New to Ryan Jewelers? <a href={authHref('/auth/signup')}>Create your account</a></p>
 	{:else}
 		<form class="rj-auth-form" onsubmit={verifyOtp} aria-label="Verify phone number">
 			<label>
@@ -163,36 +162,3 @@
 
 	<p class="rj-auth-terms">By continuing, you agree to our <a href="/terms-and-conditions">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
 </RyansJewelsAuthShell>
-
-<style>
-	.rj-auth-switch { display: grid; gap: 5px; margin-bottom: 20px; padding: 5px; border: 1px solid #e8e1d4; border-radius: 8px; background: #f7f4ee; grid-template-columns: 1fr 1fr; }
-	.rj-auth-switch button { display: flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 6px; background: transparent; color: #756f65; font: 600 13px 'Lato', sans-serif; cursor: pointer; }
-	.rj-auth-switch button.active { background: #fff; color: #282722; box-shadow: 0 2px 10px rgba(45, 38, 25, .08); }
-	.rj-auth-form { display: flex; flex-direction: column; gap: 16px; }
-	.rj-auth-form label { display: flex; flex-direction: column; gap: 7px; color: #3e3b35; font: 600 12px/18px 'Lato', sans-serif; }
-	.rj-auth-form input { box-sizing: border-box; width: 100%; height: 50px; padding: 0 14px; border: 1px solid #dcd6ca; border-radius: 6px; outline: 0; background: #fff; color: #262520; font: 400 14px 'Lato', sans-serif; transition: border-color .15s, box-shadow .15s; }
-	.rj-auth-form input:focus { border-color: #c59b32; box-shadow: 0 0 0 3px rgba(197, 155, 50, .13); }
-	.rj-auth-form input::placeholder { color: #aaa49a; }
-	.rj-password { position: relative; }
-	.rj-password input { padding-right: 62px; }
-	.rj-password button { position: absolute; top: 0; right: 3px; height: 50px; padding: 0 12px; border: 0; background: transparent; color: #a67e1f; font: 600 11px 'Lato', sans-serif; cursor: pointer; }
-	.rj-forgot { align-self: flex-end; margin-top: -8px; color: #756c5d; font-size: 12px; text-decoration: none; }
-	.rj-forgot:hover { color: #af8420; text-decoration: underline; }
-	.rj-auth-submit, .rj-auth-secondary { display: flex; box-sizing: border-box; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 9px; border-radius: 6px; font: 600 14px 'Sarala', sans-serif; text-decoration: none; cursor: pointer; }
-	.rj-auth-submit { margin-top: 2px; border: 1px solid #c9a23f; background: #d3ab42; color: #fff; box-shadow: 0 8px 20px rgba(193, 148, 35, .2); }
-	.rj-auth-submit:hover:not(:disabled) { background: #bd932d; }
-	.rj-auth-submit:disabled { cursor: wait; opacity: .62; }
-	.rj-auth-secondary { border: 1px solid #bdb6aa; background: #fff; color: #37342e; }
-	.rj-auth-secondary:hover { border-color: #c49a32; color: #9c7416; }
-	.rj-auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 12px; color: #938d83; font-size: 11px; }
-	.rj-auth-divider::before, .rj-auth-divider::after { height: 1px; flex: 1; background: #e6e0d6; content: ''; }
-	.rj-auth-divider span { white-space: nowrap; }
-	.rj-auth-terms { margin: 18px 0 0; color: #969087; font-size: 10px; line-height: 1.7; text-align: center; }
-	.rj-auth-terms a { color: #6b6458; }
-	.rj-otp { font: 500 24px/1 'Sarala', sans-serif !important; letter-spacing: 12px; text-align: center; }
-	.rj-otp-actions { display: flex; justify-content: space-between; margin-top: 16px; }
-	.rj-otp-actions button { min-height: 36px; padding: 0; border: 0; background: transparent; color: #9b741b; font: 600 12px 'Lato', sans-serif; cursor: pointer; }
-	.rj-otp-actions button:disabled { opacity: .55; }
-	:global(.spin) { animation: rj-spin .8s linear infinite; }
-	@keyframes rj-spin { to { transform: rotate(360deg); } }
-</style>

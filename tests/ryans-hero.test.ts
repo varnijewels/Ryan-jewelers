@@ -32,8 +32,8 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-describe('Ryan three-banner hero', () => {
-	it('starts with the existing Christmas banner and working shopping links', async () => {
+describe('Ryan four-banner hero', () => {
+	it('preserves the original first Christmas banner and its shopping links', async () => {
 		const { region } = await mountHero()
 		expect(region).toHaveAttribute('data-testid', 'hero-section')
 		expect(region).toHaveAttribute('aria-roledescription', 'carousel')
@@ -42,10 +42,11 @@ describe('Ryan three-banner hero', () => {
 		expect(screen.getByRole('link', { name: 'Shop Christmas gifts' })).toHaveAttribute('href', '/products')
 		expect(screen.getByRole('link', { name: 'Explore engagement rings' })).toHaveAttribute('href', '/products?categories=engagement')
 	})
-	it('has three real desktop and mobile photographs and only prioritizes the first', async () => {
+	it('keeps the original three photographs, adds the fourth banner and only prioritizes the first', async () => {
 		const { container } = await mountHero()
 		const photos = Array.from(container.querySelectorAll('picture img'))
-		expect(photos).toHaveLength(3)
+		expect(photos).toHaveLength(4)
+		expect(photos.slice(0, 3).map(photo => photo.getAttribute('src')?.split('/').pop())).toEqual(['christmas-gifting-white-gold-v2.webp', 'christmas-ring-white-gold-v3.webp', 'christmas-pendant-white-gold-v1.webp'])
 		for (const photo of photos) expect(existsSync(new URL('../static' + photo.getAttribute('src'), import.meta.url))).toBe(true)
 		for (const source of container.querySelectorAll('picture source')) expect(existsSync(new URL('../static' + source.getAttribute('srcset'), import.meta.url))).toBe(true)
 		expect(photos[0]).toHaveAttribute('fetchpriority', 'high')
@@ -53,55 +54,73 @@ describe('Ryan three-banner hero', () => {
 		for (const photo of photos.slice(1)) { expect(photo).toHaveAttribute('loading', 'lazy'); expect(photo).toHaveAttribute('fetchpriority', 'low') }
 		expect(screen.getAllByRole('img')).toHaveLength(1)
 	})
-	it('moves forward and backward through all banners, including the loop boundary', async () => {
-		const { api, container } = await mountHero()
-		await fireEvent.click(screen.getByRole('button', { name: 'Previous hero banner' })); await tick()
-		expect(api.selectedScrollSnap()).toBe(2)
-		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A little gold.A lot of meaning.')
-		expect(screen.getByRole('link', { name: 'Shop pendants' })).toHaveAttribute('href', '/products?categories=pendants')
-		expect(container.querySelectorAll('[aria-roledescription="slide"][inert]')).toHaveLength(2)
-		await fireEvent.click(screen.getByRole('button', { name: 'Next hero banner' })); await tick()
-		expect(api.selectedScrollSnap()).toBe(0)
-		expect(screen.getByRole('button', { name: 'Show Christmas gifts banner' })).toHaveAttribute('aria-current', 'true')
+	it('uses a responsive photographic composition in the fourth banner without inventing a discount', async () => {
+		const { container, region, api } = await mountHero()
+		api.scrollTo(3, true); await tick()
+		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gifts to remember.Moments to treasure.')
+		expect(screen.getByRole('link', { name: 'Shop rings' })).toHaveAttribute('href', '/products?categories=engagement')
+		expect(screen.getByRole('link', { name: 'Shop earrings' })).toHaveAttribute('href', '/products?categories=women')
+		const holiday = container.querySelectorAll('.rh-hero-slide')[3]
+		expect(holiday).toHaveClass('is-holiday')
+		expect(holiday.querySelector('picture img')).toHaveAttribute('src', '/ryans-jewels/home/christmas/red-velvet-edit-v2/desktop.webp')
+		expect(holiday.querySelector('picture img')).toHaveAttribute('loading', 'eager')
+		expect(holiday.querySelectorAll('picture source')).toHaveLength(5)
+		expect(container.querySelector('.rh-holiday-products')).toBeNull()
+		expect(region).not.toHaveTextContent(/\d+%\s*off/i)
 	})
-	it('selects the ring banner directly and keeps the chosen banner until playback resumes', async () => {
+	it('removes the visible panel and keeps keyboard navigation through the loop boundary', async () => {
+		const { api, container, region } = await mountHero()
+		expect(container.querySelector('.rh-hero-controls')).toBeNull()
+		expect(screen.queryByRole('button', { name: 'Next hero banner' })).not.toBeInTheDocument()
+		expect(region).toHaveAttribute('tabindex', '0')
+		await fireEvent.keyDown(region, { key: 'Enter' }); expect(api.selectedScrollSnap()).toBe(0)
+		await fireEvent.keyDown(region, { key: 'ArrowLeft' }); await tick()
+		expect(api.selectedScrollSnap()).toBe(3)
+		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gifts to remember.Moments to treasure.')
+		expect(container.querySelectorAll('[aria-roledescription="slide"][inert]')).toHaveLength(3)
+		await fireEvent.keyDown(region, { key: 'ArrowRight' }); await tick()
+		expect(api.selectedScrollSnap()).toBe(0)
+	})
+	it('preserves the ring banner shopping links', async () => {
 		const { api } = await mountHero()
-		await fireEvent.click(screen.getByRole('button', { name: 'Show Rings banner' })); await tick()
-		expect(api.selectedScrollSnap()).toBe(1)
-		expect(screen.getByRole('button', { name: 'Show Rings banner' })).toHaveAttribute('aria-current', 'true')
+		api.scrollTo(1, true); await tick()
 		expect(screen.getByRole('link', { name: 'Shop engagement rings' })).toHaveAttribute('href', '/products?categories=engagement')
 		expect(screen.getByRole('link', { name: 'Create your ring' })).toHaveAttribute('href', '/ring-builder')
-		await elapse(20000); expect(api.selectedScrollSnap()).toBe(1)
 	})
-	it('rotates every 6.5 seconds and supports pause and resume', async () => {
+	it('rotates all four banners every 3.5 seconds and supports accessible pause and resume', async () => {
 		const { api } = await mountHero()
-		await elapse(6499); expect(api.selectedScrollSnap()).toBe(0)
+		await elapse(3499); expect(api.selectedScrollSnap()).toBe(0)
 		await elapse(1); expect(api.selectedScrollSnap()).toBe(1)
+		expect(screen.getByRole('button', { name: 'Pause hero banners' })).toHaveClass('rh-hero-motion-toggle')
 		await fireEvent.click(screen.getByRole('button', { name: 'Pause hero banners' }))
 		await elapse(20000); expect(api.selectedScrollSnap()).toBe(1)
 		await fireEvent.click(screen.getByRole('button', { name: 'Play hero banners' }))
-		await elapse(6500); expect(api.selectedScrollSnap()).toBe(2)
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(2)
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(3)
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(0)
 	})
-	it('pauses for hover, keyboard focus and a hidden tab', async () => {
+	it('pauses for hover, keyboard focus and a hidden tab, then resumes', async () => {
 		const { api, region } = await mountHero()
 		await fireEvent.mouseEnter(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(0)
-		await fireEvent.mouseLeave(region); await elapse(6500); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.mouseLeave(region); await elapse(3500); expect(api.selectedScrollSnap()).toBe(1)
 		await fireEvent.focusIn(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(1)
-		await fireEvent.focusOut(region, { relatedTarget: null }); await elapse(6500); expect(api.selectedScrollSnap()).toBe(2)
+		await fireEvent.focusOut(region, { relatedTarget: null }); await elapse(3500); expect(api.selectedScrollSnap()).toBe(2)
 		documentHidden = true; document.dispatchEvent(new Event('visibilitychange')); await tick(); await elapse(7000); expect(api.selectedScrollSnap()).toBe(2)
-		documentHidden = false; document.dispatchEvent(new Event('visibilitychange')); await tick(); await elapse(6500); expect(api.selectedScrollSnap()).toBe(0)
+		documentHidden = false; document.dispatchEvent(new Event('visibilitychange')); await tick(); await elapse(3500); expect(api.selectedScrollSnap()).toBe(3)
 	})
 	it('starts paused for reduced motion and keeps manual navigation available', async () => {
 		preference.matches = true
-		const { api } = await mountHero()
+		const { api, region } = await mountHero()
 		await elapse(30000); expect(api.selectedScrollSnap()).toBe(0)
 		expect(screen.getByRole('button', { name: 'Play hero banners' })).toBeInTheDocument()
-		await fireEvent.click(screen.getByRole('button', { name: 'Next hero banner' })); await tick(); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.keyDown(region, { key: 'ArrowRight' }); await tick(); expect(api.selectedScrollSnap()).toBe(1)
 	})
-	it('stops automatic changes when a touch interaction begins', async () => {
+	it('resumes automatic changes after a touch interaction ends or is cancelled', async () => {
 		const { api, region } = await mountHero()
-		await fireEvent.touchStart(region); await elapse(7000)
-		expect(api.selectedScrollSnap()).toBe(0)
-		expect(screen.getByRole('button', { name: 'Play hero banners' })).toBeInTheDocument()
+		await fireEvent.touchStart(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(0)
+		await fireEvent.touchEnd(region); await elapse(3499); expect(api.selectedScrollSnap()).toBe(0)
+		await elapse(1); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.touchStart(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.touchCancel(region); await elapse(3500); expect(api.selectedScrollSnap()).toBe(2)
 	})
 })

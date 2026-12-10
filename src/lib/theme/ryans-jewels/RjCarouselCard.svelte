@@ -1,11 +1,12 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte'
 	import RjProductCard from './RjProductCard.svelte'
 
-	let { product, size = 'md', badgeLabel = '' }: { product: any; size?: 'md' | 'lg'; badgeLabel?: string } = $props()
+	let { product, size = 'md', badgeLabel = '', card }: { product: any; size?: 'md' | 'lg'; badgeLabel?: string; card?: Snippet<[any]> } = $props()
 </script>
 
 {#if product}
-	<div class="rj-tile rj-tile--{size}"><RjProductCard {product} {badgeLabel} size="listing" /></div>
+	<div class="rj-tile rj-tile--{size}">{#if card}{@render card(product)}{:else}<RjProductCard {product} {badgeLabel} size="listing" />{/if}</div>
 {/if}
 
 <style>

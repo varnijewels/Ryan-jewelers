@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte'
+	import { onMount, type Snippet } from 'svelte'
 	import { Pause, Play } from '@lucide/svelte'
 	import emblaCarouselSvelte from 'embla-carousel-svelte'
 	import AutoScroll from 'embla-carousel-auto-scroll'
@@ -17,7 +17,8 @@
 		title = bestSellers.title,
 		emptyText = bestSellers.emptyText,
 		headingId = 'rj-bestsellers-heading',
-		badgeLabel = ''
+		badgeLabel = '',
+		card
 	}: {
 		products?: any[]
 		loading?: boolean
@@ -26,6 +27,7 @@
 		emptyText?: string
 		headingId?: string
 		badgeLabel?: string
+		card?: Snippet<[any]>
 	} = $props()
 
 	const items = $derived(interleaveProductCategories(products || []))
@@ -118,7 +120,7 @@
 			>
 				<div class="rj-bestsellers-track">
 					{#each items as product (product?.id || product?.slug)}
-						<RjCarouselCard {product} {badgeLabel} />
+						<RjCarouselCard {product} {badgeLabel} {card} />
 					{/each}
 				</div>
 			</div>

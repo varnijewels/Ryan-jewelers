@@ -36,7 +36,7 @@
 
 <style>
 	.rj-home-faq { padding: 24px var(--rh-gutter, 80px) 56px; background: #fff; color: var(--rh-ink, #292f29); scroll-margin-top: 160px; }
-	.home-faq-inner { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); align-items: start; gap: clamp(32px, 4vw, 72px); margin: auto; padding: 40px; border: 1px solid #e4e5dd; background: #f5f5f1; }
+	.home-faq-inner { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); align-items: start; gap: clamp(32px, 4vw, 72px); margin: auto; padding: 40px; border: 1px solid #e4e5dd; background: #fff; }
 	header { min-width: 0; padding-top: 8px; }
 	.faq-eyebrow { margin: 0 0 16px; color: #65695e; font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: .12em; text-transform: uppercase; }
 	h2 { margin: 0; color: inherit; font: 400 clamp(32px, 2.7vw, 46px)/1.2 var(--font-heading, Georgia, serif); letter-spacing: -.035em; }
