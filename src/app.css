@@ -660,6 +660,7 @@ body:has([data-theme='ryans-jewels']) :is(.rj-brand-name, .rj-foot-brand-name) {
 }
 @media (max-width: 767px) {
 	.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-header .rj-brand-name { font-size: clamp(16px, calc(9vw - 12.8px), 25px); letter-spacing: .015em; }
+	.theme-ryans-jewels[data-theme='ryans-jewels'] .rj-header .has-snow .rj-brand-name { font-size: clamp(13px, calc(8vw - 13px), 20px); }
 }
 
 /* The homepage and listing share the same Ryan product card design. */

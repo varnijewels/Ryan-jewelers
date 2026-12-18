@@ -4,6 +4,8 @@ import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CarouselAPI } from '../src/lib/components/ui/carousel/context.js'
 import RjHero from '../src/lib/theme/ryans-jewels/RjHero.svelte'
+import RjSnowGlobe from '../src/lib/theme/ryans-jewels/RjSnowGlobe.svelte'
+import { snowfallEnabled } from '../src/lib/theme/ryans-jewels/snowfall.js'
 
 const preference = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
 let documentHidden = false
@@ -19,6 +21,7 @@ async function mountHero() {
 }
 
 beforeEach(() => {
+	snowfallEnabled.set(false)
 	vi.useFakeTimers(); vi.clearAllMocks(); preference.matches = false; documentHidden = false
 	vi.stubGlobal('matchMedia', vi.fn(() => preference))
 	vi.spyOn(document, 'hidden', 'get').mockImplementation(() => documentHidden)
@@ -33,6 +36,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('Ryan four-banner hero', () => {
+	it('toggles banner snowfall from the branded header globe without blocking shopping links', async () => {
+		render(RjSnowGlobe)
+		const { container, region } = await mountHero()
+		const globe = screen.getByRole('button', { name: 'Snowfall on the banner' })
+		expect(globe).toHaveAttribute('aria-controls', region.id)
+		expect(globe).toHaveAttribute('aria-pressed', 'false')
+		expect(container.querySelector('.rh-snowfall')).toBeNull()
+		await fireEvent.click(globe)
+		expect(globe).toHaveAttribute('aria-pressed', 'true')
+		expect(container.querySelector('.rh-snowfall')).toHaveAttribute('aria-hidden', 'true')
+		expect(container.querySelectorAll('.rh-snowfall span')).toHaveLength(40)
+		expect(screen.getByRole('link', { name: 'Shop Christmas gifts' })).toHaveAttribute('href', '/products')
+		await fireEvent.click(globe)
+		expect(globe).toHaveAttribute('aria-pressed', 'false')
+		expect(container.querySelector('.rh-snowfall')).toBeNull()
+	})
+
 	it('preserves the original first Christmas banner and its shopping links', async () => {
 		const { region } = await mountHero()
 		expect(region).toHaveAttribute('data-testid', 'hero-section')

@@ -13,6 +13,7 @@
 	import RjHomeShapes from './RjHomeShapes.svelte'
 	import RjHomeRingStudio from './RjHomeRingStudio.svelte'
 	import RjHomeStore from './RjHomeStore.svelte'
+	import RjCustomerReviews from './RjCustomerReviews.svelte'
 	import { homeCollections } from './home-collections.js'
 	import { watchPreviews } from './watch-previews.js'
 
@@ -99,10 +100,7 @@
 
 	<RjHomeStore />
 
-	<section class="rh-review rh-gutter" aria-labelledby="rh-review-title">
-		<p class="rh-eyebrow" id="rh-review-title">A word from our customers</p>
-		<figure><blockquote>“Had a fantastic experience purchasing a necklace for my daughter. … Customer service was great.”</blockquote><figcaption>Customer review excerpt <span aria-hidden="true">·</span> <a href="https://www.loc8nearme.com/maryland/salisbury/jewelry-stores/" target="_blank" rel="noopener noreferrer">Read on Loc8NearMe</a></figcaption></figure>
-	</section>
+	<RjCustomerReviews />
 
 	<section class="rh-custom" aria-labelledby="rh-custom-title">
 		<header class="rh-gutter rh-section-heading"><p class="rh-eyebrow">A gift only you could give</p><h2 id="rh-custom-title">Have something in mind?</h2><p>A custom ring, a meaningful gift, a piece that's entirely you.<br class="rh-desktop-break" /> Tell us a little about it. We'll take it from there.</p></header>
@@ -123,9 +121,9 @@
 	.watch-preview-card p { margin: 0; color: var(--rh-muted); font-size: 12px; line-height: 1.6; }
 	.watch-preview-enquire { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--rh-rule); color: inherit; font-size: 12px; line-height: 1.5; text-decoration: none; }
 	.watch-preview-card a:focus-visible { outline: 2px solid #795f33; outline-offset: 4px; }
-	.rj-home.rh-home { --rh-gutter: var(--rj-page-gutter, 80px); --rh-section-gap: 80px; display: flex; flex-direction: column; gap: var(--rh-section-gap); padding-bottom: var(--rh-section-gap); --rh-ink: #292f29; --rh-muted: #64675f; --rh-rule: #dedfd8; --rh-card-surface: #fff; background: #fff; color: var(--rh-ink); }
+	.rj-home.rh-home { --rh-gutter: var(--rj-page-gutter, 80px); --rh-section-gap: 60px; display: flex; flex-direction: column; gap: var(--rh-section-gap); padding-bottom: var(--rh-section-gap); --rh-ink: #292f29; --rh-muted: #64675f; --rh-rule: #dedfd8; --rh-card-surface: #fff; background: #fff; color: var(--rh-ink); }
 	.rj-home.rh-home > :global(*) { margin-block: 0; padding-block: 0; }
-	.rh-home :is(p, h2, figure) { margin: 0; }
+	.rh-home :is(p, h2) { margin: 0; }
 	.rh-home a { color: inherit; }
 	.rh-gutter { width: calc(100% - var(--rh-gutter) * 2); margin-inline: auto; }
 	.rh-section-heading { margin-bottom: 36px; }
@@ -163,11 +161,6 @@
 	.rh-gift-banner img { object-fit: cover; object-position: center; }
 	.rh-gift-copy { position: relative; width: 45%; margin-left: var(--rh-gutter); padding-block: 48px; }
 	.rh-gift-copy > p:not(.rh-eyebrow) { margin: 24px 0 28px; font-size: 16px; line-height: 1.75; }
-	.rh-review { text-align: center; }
-	.rh-review blockquote { max-width: 870px; margin: 24px auto 26px; font: 400 clamp(23px, 2.2vw, 34px)/1.5 var(--font-heading, Georgia, serif) !important; }
-	.rh-review figcaption { color: var(--rh-muted); font-size: 12px; line-height: 1.6; }
-	.rh-review figcaption span { margin-inline: 8px; }
-	.rh-review figcaption a { text-underline-offset: 4px; }
 	.rh-custom { background: #fff; }
 	.rh-custom .rh-section-heading > p:last-child { margin-top: 18px; color: var(--rh-muted); font-size: 16px; line-height: 1.7; }
 	.rh-home :global(.rj-enq) { padding-block: 0; background: transparent; }
@@ -210,8 +203,6 @@
 		.rh-gift-banner img { object-position: center; }
 		.rh-gift-copy { width: auto; margin-inline: var(--rh-gutter); padding-block: 32px 40px; }
 		.rh-gift-copy > p:not(.rh-eyebrow) { margin-block: 20px 24px; }
-		.rh-review blockquote { font-size: 24px !important; }
-		.rh-review figcaption span { margin-inline: 4px; }
 		.rh-desktop-break { display: none; }
 		.rh-home :global(.rj-enq-form) { gap: 20px; }
 	}

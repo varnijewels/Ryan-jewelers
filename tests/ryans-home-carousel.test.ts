@@ -5,6 +5,7 @@ import type { EmblaCarouselType } from 'embla-carousel'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RjHomeCategories from '../src/lib/theme/ryans-jewels/RjHomeCategories.svelte'
 import RjBestSellers from '../src/lib/theme/ryans-jewels/RjBestSellers.svelte'
+import CustomerReviews from '../src/lib/theme/ryans-jewels/RjCustomerReviews.svelte'
 
 vi.mock('$app/state', () => ({ page: { data: { store: { currency: { code: 'USD' } } } } }))
 vi.mock('$lib/core/utils/index.js', () => ({ cn: (...values: any[]) => values.filter(Boolean).join(' '), formatPrice: (value: number) => `$${value}` }))
@@ -37,16 +38,16 @@ describe('Ryan homepage continuous product scrolling', () => {
 		const readStyles = window.getComputedStyle.bind(window)
 		vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
 			const style = readStyles(element)
-			if (element.classList.contains('rj-tile')) style.marginRight = '20px'
+			if (element.classList.contains('rj-tile') || element.classList.contains('review-slide')) style.marginRight = '20px'
 			if (element.classList.contains('rh-category-slide')) style.marginRight = '0px'
 			return style
 		})
 		vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-			return this.classList.contains('rj-tile') || this.classList.contains('rh-category-slide') ? 280 : 600
+			return this.classList.contains('rj-tile') || this.classList.contains('rh-category-slide') || this.classList.contains('review-slide') ? 280 : 600
 		})
 		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(360)
 		vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
-			return this.classList.contains('rj-tile') || this.classList.contains('rh-category-slide') ? Array.from(this.parentElement!.children).indexOf(this) * 300 : 0
+			return this.classList.contains('rj-tile') || this.classList.contains('rh-category-slide') || this.classList.contains('review-slide') ? Array.from(this.parentElement!.children).indexOf(this) * 300 : 0
 		})
 		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
 			return new DOMRect(this.offsetLeft, 0, this.offsetWidth, this.offsetHeight)
@@ -58,6 +59,47 @@ describe('Ryan homepage continuous product scrolling', () => {
 		vi.useRealTimers()
 		vi.restoreAllMocks()
 		vi.unstubAllGlobals()
+	})
+
+	async function mountReviews() {
+		const result = render(CustomerReviews)
+		const viewport = result.container.querySelector('.reviews-viewport') as HTMLElement
+		let api!: EmblaCarouselType
+		viewport.addEventListener('emblaInit', event => api = (event as CustomEvent<EmblaCarouselType>).detail)
+		await tick(); await elapse(0)
+		expect(api).toBeDefined()
+		return { ...result, viewport, api, track: viewport.firstElementChild as HTMLElement, autoScroll: api.plugins().autoScroll }
+	}
+
+	it('scrolls the four reviews continuously and pauses for reading, touch and the playback control', async () => {
+		const { container, viewport, track, autoScroll } = await mountReviews()
+		expect(screen.getAllByRole('figure')).toHaveLength(4)
+		expect(container.querySelectorAll('.review-slide[aria-hidden="true"] a')).toHaveLength(4)
+		for (const link of container.querySelectorAll('.review-slide[aria-hidden="true"] a')) expect(link).toHaveAttribute('tabindex', '-1')
+		await elapse(1700); expect(position(track)).toBeLessThan(0)
+		for (const [start, end] of [['mouseEnter', 'mouseLeave'], ['focusIn', 'focusOut'], ['touchStart', 'touchEnd']] as const) {
+			await fireEvent[start](viewport)
+			expect(autoScroll.isPlaying()).toBe(false)
+			const frozen = position(track)
+			await elapse(2500); expect(Math.abs(position(track) - frozen)).toBeLessThanOrEqual(1)
+			await fireEvent[end](viewport)
+			expect(autoScroll.isPlaying()).toBe(true)
+			await elapse(1700); expect(position(track)).not.toBe(frozen)
+		}
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause review scrolling' }))
+		expect(autoScroll.isPlaying()).toBe(false)
+		await fireEvent.click(screen.getByRole('button', { name: 'Resume review scrolling' }))
+		expect(autoScroll.isPlaying()).toBe(true)
+	})
+
+	it('keeps reviews still for reduced motion and supports manual arrow-key navigation', async () => {
+		preference.matches = true
+		const { viewport, track, api } = await mountReviews()
+		await elapse(5000); expect(position(track)).toBe(0)
+		expect(screen.getByRole('button', { name: 'Resume review scrolling' })).toBeInTheDocument()
+		await fireEvent.focusIn(viewport)
+		await fireEvent.keyDown(viewport, { key: 'ArrowRight' }); await tick()
+		expect(api.selectedScrollSnap()).toBe(1)
 	})
 
 	it('starts after 1.5 seconds and moves continuously at the reference speed', async () => {

@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/svelte'
+import { cleanup, render, screen, within, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ryanContact } from '../src/lib/theme/ryans-jewels/contact-content.js'
 import { ryansBlogPosts } from '../src/lib/theme/ryans-jewels/blog-content.js'
 import Homepage from '../src/lib/theme/ryans-jewels/RyansJewelsHomepage.svelte'
+import CustomerReviews from '../src/lib/theme/ryans-jewels/RjCustomerReviews.svelte'
 
 vi.mock('$lib/core/services/index.js', () => ({ enquiryService: { create: vi.fn() } }))
 vi.mock('$lib/core/utils/index.js', () => ({ cn: (...values: any[]) => values.filter(Boolean).join(' '), formatPrice: (value: number) => `$${value}` }))
@@ -103,4 +104,28 @@ it('shows six enquiry-only sample watches below the watch banner while the live 
 	}
 	expect(within(watches).queryByText('Diamond Ring')).not.toBeInTheDocument()
 	expect(within(watches.parentElement!).getByRole('link', { name: 'Enquire about watches' })).toHaveAttribute('href', '/contact-us')
+})
+
+it('shows sourced customer review cards between the store and custom enquiry sections', () => {
+	render(Homepage, { loading: true })
+	const reviews = screen.getByRole('region', { name: 'A word from our customers' })
+	const cards = within(reviews).getAllByRole('figure')
+	expect(cards).toHaveLength(4)
+	expect(within(cards[1]).getByText('“Very professional and friendly.”')).toBeInTheDocument()
+	for (const card of [cards[1], cards[3]]) expect(within(card).getByText('March 2025')).toHaveAttribute('datetime', '2025-03')
+	expect(within(cards[3]).getByText('“The experience we had is now a fun memory for my son and I!”')).toBeInTheDocument()
+	expect(within(cards[2]).getByText('June 2025')).toHaveAttribute('datetime', '2025-06')
+	for (const link of within(reviews).getAllByRole('link')) {
+		expect(link.getAttribute('href')).toMatch(/^https:\/\/www\.loc8nearme\.com\/maryland\/salisbury\//)
+		expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+	}
+	expect(reviews.previousElementSibling).toBe(screen.getByRole('region', { name: 'A little closer. A lot more personal.' }))
+	expect(reviews.nextElementSibling).toContainElement(screen.getByRole('heading', { name: 'Have something in mind?' }))
+})
+
+it('shows a supplied reviewer name and initials when a profile photo is unavailable', async () => {
+	render(CustomerReviews, { reviews: [{ name: 'Test Reviewer', text: 'Review fixture', date: '2025-06', month: 'June 2025', href: 'https://www.loc8nearme.com/maryland/salisbury/ryan-jewelers/8214642/' }] })
+	expect(screen.getByText('Test Reviewer')).toBeInTheDocument()
+	await waitFor(() => expect(screen.getByText('TR')).toBeInTheDocument())
+	expect(screen.getByText('“Review fixture”')).toBeInTheDocument()
 })

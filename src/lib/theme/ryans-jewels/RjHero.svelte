@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
+	import { snowfallEnabled } from './snowfall.js'
 	import * as Carousel from '$lib/components/ui/carousel'
 	import type { CarouselAPI } from '$lib/components/ui/carousel/context.js'
 
@@ -48,6 +49,7 @@
 </svelte:head>
 
 <Carousel.Root
+	id="ryans-home-hero"
 	class={slides[activeIndex]?.holiday ? "rj-hero rh-hero is-holiday-active" : "rj-hero rh-hero"} opts={{ loop: true, align: 'start' }} setApi={(value) => api = value}
 	data-testid="hero-section" aria-label="Featured Christmas jewelry" aria-describedby="rh-hero-instructions" tabindex="0" onkeydown={navigate}
 	onmouseenter={() => hovered = true} onmouseleave={() => hovered = false}
@@ -82,10 +84,22 @@
 			</Carousel.Item>
 		{/each}
 	</Carousel.Content>
+	{#if $snowfallEnabled}
+		<div class="rh-snowfall" aria-hidden="true">
+			{#each Array(40) as _, index}
+				<span style={`--x:${(index * 37) % 100}%;--size:${2 + index % 4}px;--duration:${7 + index % 7}s;--delay:-${(index * 1.7) % 14}s;--drift:${(index % 2 ? 1 : -1) * (12 + index % 25)}px;--rest:${(index * 23) % 100}%`}></span>
+			{/each}
+		</div>
+	{/if}
 	<button class="rh-hero-motion-toggle" type="button" onclick={() => { paused = !paused; focused = false }}>{paused ? 'Play hero banners' : 'Pause hero banners'}</button>
 </Carousel.Root>
 
 <style>
+	.rh-snowfall { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
+	.rh-snowfall span { position: absolute; top: -12px; left: var(--x); width: var(--size); height: calc(100% + 12px); opacity: 0; animation: rh-snow-fall var(--duration) linear var(--delay) infinite; }
+	.rh-snowfall span::before { content: ''; display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: #fffef9; box-shadow: 0 0 2px #90774466; }
+	@keyframes rh-snow-fall { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 10%, 80% { opacity: .85; } 100% { transform: translate3d(var(--drift), 100%, 0); opacity: 0; } }
+	@media (prefers-reduced-motion: reduce) { .rh-snowfall span { top: var(--rest); height: var(--size); animation: none; opacity: .6; } }
 	:global(.rh-hero) { position: relative; width: 100%; min-height: 570px; height: clamp(570px, 44vw, 780px); overflow: hidden; background: #fff; color: var(--rj-ink, #404040); }
 	:global(.rh-hero > .overflow-hidden) { height: 100%; touch-action: pan-y pinch-zoom; }
 	:global(.rh-hero-track) { height: 100%; }

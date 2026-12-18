@@ -12,6 +12,7 @@
 	import RjRingBuilderIcon from './RjRingBuilderIcon.svelte'
 	import RjSearch from './RjSearch.svelte'
 	import RjBrandName from './RjBrandName.svelte'
+	import RjSnowGlobe from './RjSnowGlobe.svelte'
 	import { menuChildren, menuHref, menuLabel, resolveAdminMenu } from './admin-menu.js'
 
 	let {
@@ -80,18 +81,21 @@
 				<Menu class="h-5 w-5" />
 			</button>
 
-			<a class="rj-brand" href="/" aria-label="{nav.brandName} home">
-				<span class="rj-brand-mark">
-					<RjBrandName />
-					<span class="rj-santa-scene" aria-hidden="true">
-						<span class="rj-santa-actor">
-							<span class="rj-santa-frames"><img class="rj-santa-sleigh" src="/ryans-jewels/header/santa-gallop-v2.webp" width="2496" height="104" alt="" /></span>
-							<span class="rj-santa-turning"><img class="rj-santa-turn-sprite" src="/ryans-jewels/header/santa-end-turn-v6.webp" width="1404" height="112" alt="" /></span>
-							<span class="rj-santa-landing"><img class="rj-santa-landing-sprite" src="/ryans-jewels/header/santa-land-stand-v6.webp" width="1248" height="96" alt="" /></span>
+			<div class="rj-brand-group" class:has-snow={pathname === '/'}>
+				{#if pathname === '/'}<RjSnowGlobe />{/if}
+				<a class="rj-brand" href="/" aria-label="{nav.brandName} home">
+					<span class="rj-brand-mark">
+						<RjBrandName />
+						<span class="rj-santa-scene" aria-hidden="true">
+							<span class="rj-santa-actor">
+								<span class="rj-santa-frames"><img class="rj-santa-sleigh" src="/ryans-jewels/header/santa-gallop-v2.webp" width="2496" height="104" alt="" /></span>
+								<span class="rj-santa-turning"><img class="rj-santa-turn-sprite" src="/ryans-jewels/header/santa-end-turn-v6.webp" width="1404" height="112" alt="" /></span>
+								<span class="rj-santa-landing"><img class="rj-santa-landing-sprite" src="/ryans-jewels/header/santa-land-stand-v6.webp" width="1248" height="96" alt="" /></span>
+							</span>
 						</span>
 					</span>
-				</span>
-			</a>
+				</a>
+			</div>
 
 			<div class="rj-tools">
 				<div class="rj-shortcuts">
@@ -296,6 +300,7 @@
 	.rj-row-primary {
 		display: contents;
 	}
+	.rj-brand-group { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 	.rj-brand {
 		position: relative;
 		grid-column: 1;
@@ -559,8 +564,8 @@
 			color: inherit;
 			cursor: pointer;
 		}
+		.rj-brand-group { grid-area: brand; gap: 4px; }
 		.rj-brand {
-			grid-area: brand;
 			padding-top: 14px;
 		}
 		.rj-santa-scene { --santa-width: 58px; --santa-radius: 29px; }
@@ -614,6 +619,10 @@
 			width: 32px;
 		}
 
+	}
+	@media (max-width: 359px) {
+		.rj-header-inner:has(.has-snow) { padding-inline: 12px; }
+		.rj-brand-group.has-snow { gap: 2px; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.rj-santa-actor,
