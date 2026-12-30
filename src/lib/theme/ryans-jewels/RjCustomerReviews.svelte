@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ArrowUpRight, Pause, Play, Quote, UserRound } from '@lucide/svelte'
 	import { onMount } from 'svelte'
-	import emblaCarouselSvelte from 'embla-carousel-svelte'
+	import { visibleCarousel } from '$lib/core/actions/visible-carousel.js'
 	import AutoScroll from 'embla-carousel-auto-scroll'
 	import type { EmblaCarouselType } from 'embla-carousel'
 	import * as Avatar from '$lib/components/ui/avatar/index.js'
@@ -65,7 +65,7 @@
 		</header>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions (The focusable review carousel supports arrow-key navigation.) -->
 		<div class="reviews-viewport" id="rh-review-carousel" role="group" aria-label="Customer reviews" aria-roledescription="carousel" tabindex="0"
-			use:emblaCarouselSvelte={carouselConfig} onemblaInit={event => carouselApi = event.detail} onkeydown={navigate}
+			use:visibleCarousel={carouselConfig} onemblaInit={event => carouselApi = event.detail} onkeydown={navigate}
 			onmouseenter={() => hovered = true} onmouseleave={() => hovered = false}
 			onfocusin={() => focused = true} onfocusout={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) focused = false }}
 			ontouchstart={() => touching = true} ontouchend={() => touching = false} ontouchcancel={() => touching = false}

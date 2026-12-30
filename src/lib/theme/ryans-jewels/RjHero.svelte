@@ -44,8 +44,8 @@
 </script>
 
 <svelte:head>
-	<link rel="preload" as="image" type="image/webp" media="(min-width: 640px)" href={imageRoot + slides[0].image} fetchpriority="high" />
-	<link rel="preload" as="image" type="image/webp" media="(max-width: 639px)" href={imageRoot + slides[0].mobile} fetchpriority="high" />
+	<link rel="preload" as="image" type="image/avif" media="(min-width: 640px)" href={imageRoot + slides[0].image.replace('.webp', '.avif')} fetchpriority="high" />
+	<link rel="preload" as="image" type="image/avif" media="(max-width: 639px)" href={imageRoot + slides[0].mobile.replace('.webp', '.avif')} fetchpriority="high" />
 </svelte:head>
 
 <Carousel.Root
@@ -62,14 +62,21 @@
 			<Carousel.Item class={`rh-hero-slide !pl-0${slide.holiday ? ' is-holiday' : ''}`} aria-label={`${index + 1} of ${slides.length}: ${slide.label}`} aria-hidden={index !== activeIndex} inert={index !== activeIndex ? true : undefined}>
 				<picture class="rh-hero-picture">
 					{#if slide.holiday}
+						<source media="(max-width: 359px)" type="image/avif" srcset={imageRoot + slide.smallMobile?.replace('.webp', '.avif')} />
 						<source media="(max-width: 359px)" srcset={imageRoot + slide.smallMobile} />
+						<source media="(max-width: 479px)" type="image/avif" srcset={imageRoot + slide.mobile?.replace('.webp', '.avif')} />
 						<source media="(max-width: 479px)" srcset={imageRoot + slide.mobile} />
+						<source media="(max-width: 767px)" type="image/avif" srcset={imageRoot + slide.smallTablet?.replace('.webp', '.avif')} />
 						<source media="(max-width: 767px)" srcset={imageRoot + slide.smallTablet} />
+						<source media="(max-width: 1100px)" type="image/avif" srcset={imageRoot + slide.tablet?.replace('.webp', '.avif')} />
 						<source media="(max-width: 1100px)" srcset={imageRoot + slide.tablet} />
+						<source media="(max-width: 1279px)" type="image/avif" srcset={imageRoot + slide.compact?.replace('.webp', '.avif')} />
 						<source media="(max-width: 1279px)" srcset={imageRoot + slide.compact} />
 					{:else}
+						<source media="(max-width: 639px)" type="image/avif" srcset={imageRoot + slide.mobile?.replace('.webp', '.avif')} />
 						<source media="(max-width: 639px)" srcset={imageRoot + slide.mobile} />
 					{/if}
+					<source type="image/avif" srcset={imageRoot + slide.image.replace('.webp', '.avif')} />
 					<img src={imageRoot + slide.image} alt={slide.alt} width="1920" height="800" fetchpriority={index === 0 ? 'high' : 'low'} loading={index === activeIndex ? 'eager' : 'lazy'} decoding="async" draggable="false" />
 				</picture>
 				<div class="rh-hero-inner">

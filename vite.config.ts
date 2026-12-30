@@ -5,6 +5,17 @@ export default defineConfig(({ command, mode }) => {
 	const env = loadEnv(mode, process.cwd(), '')
 	return {
 		plugins: [sveltekit()],
+		build: {
+			rollupOptions: {
+				output: {
+					onlyExplicitManualChunks: true,
+					manualChunks(id: string) {
+						if (id.includes('/node_modules/@lucide/svelte/')) return 'lucide-icons'
+						if (id.includes('/node_modules/svelte/')) return 'svelte-runtime'
+					}
+				}
+			}
+		},
 		resolve: { dedupe: ['svelte-sonner'] },
 		// Local service overrides must stay live source, rather than a cached SDK dependency.
 		optimizeDeps: { exclude: ['kitcommerce.config'] },

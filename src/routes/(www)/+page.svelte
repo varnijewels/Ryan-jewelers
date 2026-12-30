@@ -57,7 +57,8 @@
 	})
 
 	const featuredCategories = $derived(homepageModule?.featuredCategories || [])
-	let storefrontProducts = $state(data?.storefrontProducts || [])
+	// Catalog snapshots are replaced rather than mutated; avoid proxying every attribute.
+	let storefrontProducts = $state.raw(data?.storefrontProducts || [])
 	let storefrontProductsLoading = $state(activeTheme === 'ryans-jewels' && !storefrontProducts.length)
 	const ryanProducts = $derived(homepageProductSections(storefrontProducts))
 	const featuredProducts = $derived(activeTheme === 'ryans-jewels' ? ryanProducts.featured : homepageModule?.featuredProducts || [])
@@ -87,29 +88,41 @@
 			.slice(0, 6)
 	])
 
-	onMount(async () => {
+	onMount(() => {
 		if (activeTheme !== 'ryans-jewels' || storefrontProducts.length) return
-		try {
-			const results = await Promise.allSettled([
-				'/products?categories=engagement',
-				'/products?sort=createdAt%3Adesc',
-				'/categories/pendants',
-				'/categories/earrings',
-				'/products?search=watch'
-			].map((path) => searchService.searchWithUrl(realCatalogUrl(new URL(path, sveltePage.url.origin)))))
-			const products = withoutDemoProducts(results.flatMap((result) => result.status === 'fulfilled' ? result.value.data || [] : []))
-			const isWhiteGold = (product: any) => /white gold|\bWG\b/i.test([
-				product.sku, product.title, ...(product.tags || []).map((tag: any) => tag.name),
-				...(product.attributes || []).map((attribute: any) => attribute.value)
-			].join(' '))
-			storefrontProducts = products
-				.filter((product, index) => products.findIndex((candidate) => candidate.id === product.id) === index)
-				.sort((a, b) => Number(isWhiteGold(b)) - Number(isWhiteGold(a)))
-		} catch {
-			storefrontProducts = []
-		} finally {
-			storefrontProductsLoading = false
+		let cancelled = false
+		async function loadProducts() {
+			try {
+				const results = await Promise.allSettled([
+					'/products?categories=engagement',
+					'/products?sort=createdAt%3Adesc',
+					'/categories/pendants',
+					'/categories/earrings',
+					'/products?search=watch'
+				].map((path) => searchService.searchWithUrl(realCatalogUrl(new URL(path, sveltePage.url.origin)))))
+				if (cancelled) return
+				const products = withoutDemoProducts(results.flatMap((result) => result.status === 'fulfilled' ? result.value.data || [] : []))
+				const isWhiteGold = (product: any) => /white gold|\bWG\b/i.test([
+					product.sku, product.title, ...(product.tags || []).map((tag: any) => tag.name),
+					...(product.attributes || []).map((attribute: any) => attribute.value)
+				].join(' '))
+				const sortedProducts = products
+					.filter((product, index) => products.findIndex((candidate) => candidate.id === product.id) === index)
+					.sort((a, b) => Number(isWhiteGold(b)) - Number(isWhiteGold(a)))
+				// Yield between small updates so seven product grids do not block input at once.
+				for (let count = 2; count < sortedProducts.length + 2; count += 2) {
+					if (cancelled) return
+					storefrontProducts = sortedProducts.slice(0, count)
+					if (count < sortedProducts.length) await new Promise<void>(resolve => setTimeout(resolve, 0))
+				}
+			} catch {
+				if (!cancelled) storefrontProducts = []
+			} finally {
+				if (!cancelled) storefrontProductsLoading = false
+			}
 		}
+		void loadProducts()
+		return () => { cancelled = true }
 	})
 
 </script>

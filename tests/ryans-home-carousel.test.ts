@@ -33,6 +33,13 @@ describe('Ryan homepage continuous product scrolling', () => {
 		vi.clearAllMocks()
 		vi.stubGlobal('matchMedia', vi.fn(() => preference))
 		vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(private callback: (entries: any[]) => void) {}
+			observe(target: HTMLElement) {
+				if (target.matches('.rj-bestsellers-viewport, .reviews-viewport')) this.callback([{ isIntersecting: true }])
+			}
+			disconnect() {}
+		})
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
 		// jsdom does not resolve stylesheet margins used to measure the loop seam.
 		const readStyles = window.getComputedStyle.bind(window)
@@ -190,7 +197,7 @@ describe('Ryan homepage continuous product scrolling', () => {
 	 let observeSection: (entries: any[]) => void = () => {}
 	 vi.stubGlobal('IntersectionObserver', class {
 	  constructor(private callback: (entries: any[]) => void) {}
-	  observe(target: HTMLElement) { if(target.classList.contains('rj-bestsellers')) observeSection=this.callback }
+	  observe(target: HTMLElement) { if(target.classList.contains('rj-bestsellers')) observeSection=this.callback; else if(target.classList.contains('rj-bestsellers-viewport')) this.callback([{isIntersecting:true}]) }
 	  disconnect() {}
 	 })
 	 const { autoScroll }=await mountRow()

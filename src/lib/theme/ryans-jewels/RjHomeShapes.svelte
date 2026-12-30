@@ -23,7 +23,7 @@
 			<a class="shape-card" class:ready={ready[shape.key]} href={shape.key === 'asscher' ? '/#rj-enq' : shape.href + '&categories=engagement'} aria-label={shape.key === 'asscher' ? 'Create an Asscher diamond ring' : `Shop ${shape.label.toLowerCase()} diamond rings`}>
 				<span class="shape-number" aria-hidden="true">0{index + 1}</span>
 				<div class="shape-media">
-					<img class="shape-diamond" src="/ryans-jewels/shapes/real/{shape.key}.jpg" alt="" width="88" height="88" loading="lazy" decoding="async" />
+					<picture><source type="image/avif" srcset="/ryans-jewels/shapes/real/{shape.key}-160.avif 160w, /ryans-jewels/shapes/real/{shape.key}-320.avif 320w" sizes="(hover: none) 32px, 104px" /><img class="shape-diamond" src="/ryans-jewels/shapes/real/{shape.key}.jpg" alt="" width="88" height="88" loading="lazy" decoding="async" /></picture>
 					<img class="shape-ring" use:preparePreview={shape.key} src="/ryans-jewels/home/shapes/{shape.key}-ring.webp" alt="{shape.label} diamond ring preview" width="600" height="600" loading="lazy" decoding="async" />
 				</div>
 				<div class="shape-caption"><h3>{shape.label}</h3><ArrowUpRight size={17} strokeWidth={1.3} aria-hidden="true" /></div>
@@ -46,6 +46,7 @@
 	.shape-card { position: relative; min-width: 0; padding: 18px 18px 20px; border: 1px solid #eeeee7; border-radius: 12px; background: #f5f5f1; color: inherit; text-decoration: none; transition: background 240ms, border-color 240ms; }
 	.shape-number { position: absolute; top: 15px; left: 17px; color: #929587; font-size: 10px; letter-spacing: .08em; }
 	.shape-media { position: relative; height: clamp(124px, 11vw, 188px); margin: 4px 0 14px; }
+	.shape-media picture { display: contents; }
 	.shape-media img { position: absolute; display: block; object-fit: contain; mix-blend-mode: multiply; transition: opacity 300ms ease, transform 400ms ease; }
 	.shape-diamond { width: 104px; height: 116px; max-width: 64%; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 	.shape-ring { inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.92); }

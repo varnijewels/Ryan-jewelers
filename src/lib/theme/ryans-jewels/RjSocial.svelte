@@ -1,7 +1,7 @@
 <script lang="ts">
  import { onMount } from 'svelte'
  import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from '@lucide/svelte'
- import emblaCarouselSvelte from 'embla-carousel-svelte'
+ import { visibleCarousel } from '$lib/core/actions/visible-carousel.js'
  import AutoScroll from 'embla-carousel-auto-scroll'
  import type { EmblaCarouselType } from 'embla-carousel'
  import type { InstagramTile } from './instagram-feed.js'
@@ -20,6 +20,8 @@
   { src: '/ryans-jewels/social/reel-3.webp', videoSrc: '/ryans-jewels/social/reel-3.mp4', isVideo: true, href: profile, alt: 'Diamond basketball pendant' },
   { src: '/ryans-jewels/social/reel-1.webp', videoSrc: '/ryans-jewels/social/reel-1.mp4', isVideo: true, href: profile, label: 'In the spotlight', alt: 'Diamond star pendant close-up' }
  ]
+ let section: HTMLElement
+ let visible = $state(false)
  let carouselApi = $state<EmblaCarouselType>()
  const autoScroll = AutoScroll({ speed: 1, startDelay: 1500, playOnInit: false, stopOnMouseEnter: true, stopOnInteraction: true })
  const carouselConfig = { options: { loop: true, align: 'start' as const }, plugins: [autoScroll] }
@@ -36,7 +38,10 @@
   const updatePreference = () => { reducedMotion = preference.matches; if (reducedMotion) paused = true }
   updatePreference()
   preference.addEventListener('change', updatePreference)
-  return () => preference.removeEventListener('change', updatePreference)
+  const observer = globalThis.IntersectionObserver ? new IntersectionObserver(entries => visible = entries.some(entry => entry.isIntersecting), { rootMargin: '120px' }) : null
+  if (observer) observer.observe(section)
+  else visible = true
+  return () => { observer?.disconnect(); preference.removeEventListener('change', updatePreference) }
  })
 
  $effect(() => {
@@ -61,7 +66,7 @@
 
  function syncPlayback() {
   if (!carouselApi) return
-  if (paused || hovered || focused || touching || document.hidden || (atStart && atEnd)) autoScroll.stop()
+  if (paused || hovered || focused || touching || !visible || document.hidden || (atStart && atEnd)) autoScroll.stop()
   else autoScroll.play()
  }
 
@@ -72,7 +77,7 @@
   syncPlayback()
  }
 </script>
-<section class="rj-social" aria-labelledby="rj-social-heading" onmouseenter={() => hovered = true} onmouseleave={() => hovered = false} ontouchstart={() => touching = true} ontouchend={() => touching = false} ontouchcancel={() => touching = false}>
+<section bind:this={section} class="rj-social" aria-labelledby="rj-social-heading" onmouseenter={() => hovered = true} onmouseleave={() => hovered = false} ontouchstart={() => touching = true} ontouchend={() => touching = false} ontouchcancel={() => touching = false}>
  <header>
   <div><p class="eyebrow">A CLOSER LOOK</p><h2 id="rj-social-heading">From our Instagram</h2></div>
   <div class="social-actions">
@@ -86,7 +91,7 @@
    </div>
   </div>
  </header>
- <div class="social-viewport" use:emblaCarouselSvelte={carouselConfig} onemblaInit={(event) => carouselApi = event.detail} onfocusin={() => focused = true} onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) focused = false }}>
+ <div class="social-viewport" use:visibleCarousel={carouselConfig} onemblaInit={(event) => carouselApi = event.detail} onfocusin={() => focused = true} onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) focused = false }}>
   <div class="social-grid">
    {#each posts as post (post.videoSrc || post.src || post.href)}
     <article>

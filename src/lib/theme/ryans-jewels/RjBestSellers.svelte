@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte'
 	import { Pause, Play } from '@lucide/svelte'
-	import emblaCarouselSvelte from 'embla-carousel-svelte'
+	import { visibleCarousel } from '$lib/core/actions/visible-carousel.js'
 	import AutoScroll from 'embla-carousel-auto-scroll'
 	import type { EmblaCarouselType } from 'embla-carousel'
 	import RjArrowRule from './RjArrowRule.svelte'
@@ -113,7 +113,7 @@
 		{#if items.length}
 			<div
 				class="rj-bestsellers-viewport"
-				use:emblaCarouselSvelte={carouselConfig}
+				use:visibleCarousel={carouselConfig}
 				onemblaInit={(event) => carouselApi = event.detail}
 				onfocusin={() => focused = true}
 				onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) focused = false }}

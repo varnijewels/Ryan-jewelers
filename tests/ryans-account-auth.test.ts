@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+const unusedProductList = vi.hoisted(() => vi.fn())
+
 vi.mock('$lib/core/load-functions/index.js', () => ({
 	layoutServer: ({ locals }: any) => ({ store: locals.storeDetails })
 }))
@@ -12,6 +14,7 @@ vi.mock('$lib/core/services/index.js', () => ({
 	},
 	ProductService: class {
 		async list() {
+			unusedProductList()
 			return {
 				data: [
 					{ title: 'First Ring', slug: 'first-ring-1', groupedSku: 'FIRST', thumbnail: '/ring-1.jpg' },
@@ -85,10 +88,8 @@ describe('Ryan account auth guard', () => {
 		expect(result.isPublicHomepage).toBe(true)
 		expect(result.store).toMatchObject({ id: 'store-1', countries: [] })
 		expect(result.navigation.megaMenu).toEqual([{ name: 'Bracelets', slug: 'bracelets' }])
-		expect(result.navigation.collectionProducts).toEqual([
-			{ name: 'First Ring', href: '/products/first-ring', thumbnail: '/ring-1.jpg', description: 'Discover this new arrival from Ryan Jewelers.' },
-			{ name: 'Second Ring', href: '/products/second-ring', thumbnail: '/ring-2.jpg', description: 'A new ring.' }
-		])
+		expect(result.navigation).not.toHaveProperty('collectionProducts')
+		expect(unusedProductList).not.toHaveBeenCalled()
 	})
 
 	it('rejects a stale session and keeps the requested account return URL', async () => {

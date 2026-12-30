@@ -1,5 +1,7 @@
 <script lang="ts">
 	import * as Carousel from '$lib/components/ui/carousel'
+	const imageSources = (name: string) => '/ryans-jewels/home/categories/christmas-v1/' + name.replace('.webp', '-480.avif') + ' 480w, /ryans-jewels/home/categories/christmas-v1/' + name.replace('.webp', '-800.avif') + ' 800w'
+	const imageSizes = '(max-width: 639px) calc((100vw - 64px) / 2), (max-width: 1100px) calc((100vw - 112px) / 3), calc((100vw - 256px) / 5)'
 	let readyPreviews = $state<Record<string, boolean>>({})
 	function preparePreview(image: HTMLImageElement, name: string) {
 		const update = () => { readyPreviews = { ...readyPreviews, [name]: image.complete && image.naturalWidth > 0 } }
@@ -31,8 +33,8 @@
 				<Carousel.Item class="rh-category-slide !pl-0" aria-label={category.name}>
 					<a href={category.href} aria-label={category.name} class:has-preview={readyPreviews[category.name]}>
 						<div class="image">
-							<img class="primary" src="/ryans-jewels/home/categories/christmas-v1/{category.image}" alt="{category.name} in a Christmas gift setting" width="800" height="800" loading="lazy" decoding="async" />
-							<img class="preview" use:preparePreview={category.name} src="/ryans-jewels/home/categories/christmas-v1/{category.preview}" alt="" aria-hidden="true" width="800" height="800" loading="lazy" decoding="async" />
+							<picture><source type="image/avif" srcset={imageSources(category.image)} sizes={imageSizes} /><img class="primary" src="/ryans-jewels/home/categories/christmas-v1/{category.image}" alt="{category.name} in a Christmas gift setting" width="800" height="800" loading="lazy" decoding="async" /></picture>
+							<picture><source type="image/avif" srcset={imageSources(category.preview)} sizes={imageSizes} /><img class="preview" use:preparePreview={category.name} src="/ryans-jewels/home/categories/christmas-v1/{category.preview}" alt="" aria-hidden="true" width="800" height="800" loading="lazy" decoding="async" /></picture>
 						</div>
 						<h3>{category.name}</h3>
 					</a>
@@ -55,6 +57,7 @@
 	a { display: block; color: inherit; text-align: center; text-decoration: none; }
 	a:focus-visible { outline: 2px solid #863945; outline-offset: 4px; }
 	.image { position: relative; aspect-ratio: 1; background: var(--rh-card-surface, #f5f5f2); overflow: hidden; }
+	.image picture { display: contents; }
 	.image::after { content: ''; position: absolute; inset: 0; border: 1px solid transparent; pointer-events: none; transition: border-color 300ms; }
 	img { display: block; width: 100%; height: 100%; object-fit: cover; padding: 0; transition: opacity 350ms ease, transform 450ms ease; }
 	.preview { position: absolute; inset: 0; opacity: 0; transform: scale(1.025); }

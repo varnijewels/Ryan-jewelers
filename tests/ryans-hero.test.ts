@@ -84,7 +84,7 @@ describe('Ryan four-banner hero', () => {
 		expect(holiday).toHaveClass('is-holiday')
 		expect(holiday.querySelector('picture img')).toHaveAttribute('src', '/ryans-jewels/home/christmas/red-velvet-edit-v2/desktop.webp')
 		expect(holiday.querySelector('picture img')).toHaveAttribute('loading', 'eager')
-		expect(holiday.querySelectorAll('picture source')).toHaveLength(5)
+		expect(holiday.querySelectorAll('picture source:not([type])')).toHaveLength(5)
 		expect(container.querySelector('.rh-holiday-products')).toBeNull()
 		expect(region).not.toHaveTextContent(/\d+%\s*off/i)
 	})
