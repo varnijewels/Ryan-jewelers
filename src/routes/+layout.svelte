@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css'
 	import '$lib/theme/ryans-jewels/christmas.css'
+	import ryanFontStyles from '../../static/ryans-jewels/fonts/fonts.css?raw'
 	import { Toaster } from '@misiki/kitcommerce-core'
 	import { getThemeFontsUrl } from '$lib/theme/index.js'
 	import { setUserState, setCartState, setWishlistState } from '$lib/core/stores/index.js'
@@ -135,13 +136,12 @@
 	{#if nonIndexablePath}<meta name="robots" content="noindex, follow" />{/if}
 	{#if themeFontsUrl}
 		{#if data?.theme?.name === 'ryans-jewels'}
-			<link rel="preload" as="font" type="font/woff2" href="/ryans-jewels/fonts/figtree-normal-latin.woff2" crossorigin="anonymous" />
-			<link rel="preload" as="font" type="font/woff2" href="/ryans-jewels/fonts/castoro-normal-latin.woff2" crossorigin="anonymous" />
+			{@html '<' + 'style data-rj-fonts>' + ryanFontStyles + '</' + 'style>'}
 		{:else}
 			<link rel="preconnect" href="https://fonts.googleapis.com" />
 			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+			<link href={themeFontsUrl} rel="stylesheet" />
 		{/if}
-		<link href={themeFontsUrl} rel="stylesheet" />
 	{/if}
 	{#if data?.store?.plugins?.headerScripts?.active}
 		{@html data?.store?.plugins?.headerScripts?.html}
