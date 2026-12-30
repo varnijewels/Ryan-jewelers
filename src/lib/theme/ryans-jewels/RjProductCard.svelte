@@ -123,6 +123,9 @@
 	const image = $derived(imageOverride || variantImages[0] || selectedProduct?.thumbnail || selectedProduct?.img || selectedProduct?.image || selectedProduct?.image_url || '')
 	const images = $derived([...new Set([image, ...(variantImages.length ? variantImages : productImages(selectedProduct, null))].filter(Boolean))])
 	const displayedImage = $derived(images.includes(activeImage) ? activeImage : images[0] || '')
+	const imageSrcset = $derived(listingImage(displayedImage, 320) !== listingImage(displayedImage)
+		? [320, 480, 800].map(width => `${listingImage(displayedImage, width)} ${width}w`).join(', ')
+		: undefined)
 	const canBrowse = $derived(images.length > 1 || (!!image && !!product?.slug && !detailsLoaded))
 	const category = $derived(product?.category?.name || product?.categoryName || product?.collection?.name || '')
 	const price = $derived(selectedChoice?.variant?.price ?? selectedProduct?.price ?? detailedProduct?.price)
@@ -241,6 +244,7 @@
 				{#key displayedImage}
 					<img
 						src={listingImage(displayedImage)} alt={title} loading="lazy" decoding="async" fetchpriority="low"
+						srcset={imageSrcset} sizes={imageSrcset ? 'auto, 320px' : undefined} width="800" height="800"
 						in:fly={{ x: imageDirection * (mediaElement?.clientWidth || 0), opacity: 1, duration: reducedMotion ? 0 : 450, easing: cubicOut }}
 						out:fly={{ x: -imageDirection * (mediaElement?.clientWidth || 0), opacity: 1, duration: reducedMotion ? 0 : 450, easing: cubicOut }}
 						onoutrostart={(event) => event.currentTarget.setAttribute('aria-hidden', 'true')}

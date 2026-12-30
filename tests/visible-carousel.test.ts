@@ -47,10 +47,19 @@ describe('visible carousel action', () => {
 		expect(mock.mount).not.toHaveBeenCalled()
 	})
 
-	it('keeps controls working when IntersectionObserver is unavailable', () => {
+	it('keeps native scrolling available without IntersectionObserver and restores styles', () => {
 		vi.stubGlobal('IntersectionObserver', undefined)
-		const action = visibleCarousel(document.createElement('div'), { options: {}, plugins: [] })
-		expect(mock.mount).toHaveBeenCalledOnce()
+		const node = document.createElement('div')
+		node.style.overflowX = 'clip'
+		const track = node.appendChild(document.createElement('div'))
+		track.style.touchAction = 'pan-y'
+		const action = visibleCarousel(node, { options: {}, plugins: [] })
+		expect(node.style.overflowX).toBe('auto')
+		expect(track.style.touchAction).toBe('auto')
+		node.dispatchEvent(new Event('focusin'))
+		expect(mock.mount).not.toHaveBeenCalled()
 		action.destroy?.()
+		expect(node.style.overflowX).toBe('clip')
+		expect(track.style.touchAction).toBe('pan-y')
 	})
 })

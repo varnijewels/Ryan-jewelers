@@ -57,13 +57,13 @@ export function discountPercent(price, mrp) {
 	return mrp > price && price >= 0 ? Math.round(((mrp - price) / mrp) * 100) : 0
 }
 
-/** @param {string} source */
-export function listingImage(source) {
+/** @param {string} source @param {number} [width] */
+export function listingImage(source, width = 800) {
 	const mediaHost = 'https://media.jewelwesell.com/'
 	return source.startsWith(`${mediaHost}cdn-cgi/image/`)
 		? source
 		: source.startsWith(mediaHost)
-		? source.replace(mediaHost, `${mediaHost}cdn-cgi/image/width=800,format=auto/`)
+		? source.replace(mediaHost, `${mediaHost}cdn-cgi/image/width=${width},format=auto/`)
 		: source
 }
 

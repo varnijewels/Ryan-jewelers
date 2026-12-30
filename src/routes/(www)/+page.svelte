@@ -109,12 +109,7 @@
 				const sortedProducts = products
 					.filter((product, index) => products.findIndex((candidate) => candidate.id === product.id) === index)
 					.sort((a, b) => Number(isWhiteGold(b)) - Number(isWhiteGold(a)))
-				// Yield between small updates so seven product grids do not block input at once.
-				for (let count = 2; count < sortedProducts.length + 2; count += 2) {
-					if (cancelled) return
-					storefrontProducts = sortedProducts.slice(0, count)
-					if (count < sortedProducts.length) await new Promise<void>(resolve => setTimeout(resolve, 0))
-				}
+				storefrontProducts = sortedProducts
 			} catch {
 				if (!cancelled) storefrontProducts = []
 			} finally {

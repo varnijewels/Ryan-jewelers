@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, devices } from '@playwright/test'
 
 test('defers offscreen work while preserving carousel and video controls', async ({ page }) => {
 	const socialImages: string[] = []
@@ -11,12 +11,31 @@ test('defers offscreen work while preserving carousel and video controls', async
 	})
 	await page.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
 		? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
+	await page.setViewportSize({ width: 390, height: 900 })
 	await page.goto('/', { waitUntil: 'commit' })
 	await expect(page.locator('.rh-hero-title').first()).toBeVisible({ timeout: 30000 })
 	await expect(page.locator('.rj-page-loader')).toBeHidden({ timeout: 15000 })
-	await expect(page.locator('.rj-bestsellers').first().locator('.rj-tile').first()).toBeVisible({ timeout: 30000 })
-	await expect(page.locator('.rj-bestsellers-skeletons')).toHaveCount(0, { timeout: 30000 })
-	await page.waitForTimeout(1000)
+	await expect(page.locator('.rj-bestsellers').first()).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
+	await expect(page.locator('.rj-bestsellers-skeletons[aria-busy="true"]')).toHaveCount(0)
+	const initialElements = await page.locator('*').count()
+	const initialCards = await page.locator('.rj-card').count()
+	test.info().annotations.push({ type: 'initial-dom-elements', description: String(initialElements) }, { type: 'initial-product-cards', description: String(initialCards) })
+	expect(initialElements).toBeLessThan(3000)
+	expect(initialCards).toBeLessThanOrEqual(12)
+	const hero = page.getByRole('region', { name: 'Featured Christmas jewelry' })
+	await expect(hero.getByRole('button', { name: 'Play hero banners' })).toBeVisible()
+	const initialTitle = await hero.locator('h1').textContent()
+	await page.waitForTimeout(3800)
+	await expect(hero.locator('h1')).toHaveText(initialTitle!)
+	await hero.getByRole('button', { name: 'Play hero banners' }).click()
+	await expect(hero.locator('h1')).not.toHaveText(initialTitle!, { timeout: 7000 })
+	await hero.getByRole('button', { name: 'Pause hero banners' }).click()
+	await hero.press('ArrowRight')
+	await expect(hero.locator('h1')).toContainText('A little gold.')
+	await hero.press('ArrowRight')
+	await expect(hero.locator('h1')).toContainText('Gifts to remember.')
+	await hero.press('ArrowRight')
+	await expect(hero.locator('h1')).toHaveText(initialTitle!)
 	expect(socialImages).toEqual([])
 	// The production baseline loaded 135 scripts before interaction.
 	expect(scripts.length).toBeLessThan(110)
@@ -36,12 +55,27 @@ test('defers offscreen work while preserving carousel and video controls', async
 	expect(await category.locator('.primary').evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\.avif$/)
 	await page.setViewportSize({ width: 390, height: 900 })
 	await row.scrollIntoViewIfNeeded()
+	await expect(row.locator('.rj-tile').first()).toBeVisible()
+	const productPhoto = row.locator('.rj-card-media-link img').first()
+	await expect(productPhoto).toHaveAttribute('srcset', /320w.*480w.*800w/)
+	await expect.poll(() => productPhoto.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/width=(320|480)/)
 	await expect(row.getByRole('button', { name: 'Next products', exact: true })).toBeEnabled()
 	await row.getByRole('button', { name: 'Pause product scrolling', exact: true }).click()
 	const track = row.locator('.rj-bestsellers-track')
 	const before = await track.getAttribute('style')
 	await row.getByRole('button', { name: 'Next products', exact: true }).click()
 	await expect.poll(() => track.getAttribute('style')).not.toBe(before)
+
+	await page.locator('a[href="#rj-enq"]').last().click()
+	await expect(page).toHaveURL(/#rj-enq$/)
+	await expect(page.locator('#rj-enq')).toBeInViewport()
+
+	const rows = page.locator('.rj-bestsellers')
+	await expect(rows).toHaveCount(7)
+	for (let index = 0; index < await rows.count(); index++) {
+		await rows.nth(index).scrollIntoViewIfNeeded()
+		await expect(rows.nth(index).locator('.rj-tile').first()).toBeVisible()
+	}
 
 	const social = page.locator('.rj-social')
 	await social.scrollIntoViewIfNeeded()
@@ -82,7 +116,7 @@ test('shared icon bundle keeps page navigation and cart controls working', async
 	await page.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
 		? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
 	await page.goto('/', { waitUntil: 'commit' })
-	await expect(page.locator('.rj-bestsellers').first().locator('.rj-tile').first()).toBeVisible({ timeout: 30000 })
+	await expect(page.locator('.rj-bestsellers').first()).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
 	await page.locator('a[href="/about-us"]').last().click()
 	await expect(page).toHaveURL(/\/about-us$/)
 	await expect(page.locator('.rj-about h1')).toBeVisible({ timeout: 30000 })
@@ -95,4 +129,39 @@ test('shared icon bundle keeps page navigation and cart controls working', async
 	await expect(page).toHaveURL(/\/contact-us$/)
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 	expect(errors).toEqual([])
+})
+
+
+test('mobile hero keeps touch swipes, vertical scrolling and explicit autoplay working', async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ ...devices['Pixel 7'], baseURL, reducedMotion: 'no-preference' })
+	try {
+		await context.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+			? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
+		const page = await context.newPage()
+		await page.goto('/')
+		await expect(page.locator('.rj-bestsellers').first()).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
+		const hero = page.getByRole('region', { name: 'Featured Christmas jewelry' })
+		const session = await context.newCDPSession(page)
+		const swipe = async (axis: 'x' | 'y') => {
+			const box = (await hero.locator('.rh-hero-slide[aria-hidden="false"] picture').boundingBox())!
+			const x = box.x + box.width * .8, y = box.y + box.height * .8
+			await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+			for (let step = 1; step <= 8; step++) {
+				await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - (axis === 'x' ? step * 25 : 0), y: y - (axis === 'y' ? step * 25 : 0) }] })
+				await page.waitForTimeout(20)
+			}
+			await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+		}
+		await expect(hero.getByRole('button', { name: 'Play hero banners' })).toBeVisible()
+		await swipe('x')
+		await expect(hero.locator('h1')).toContainText('A season for yes.')
+		await expect.poll(() => hero.locator('.rh-hero-slide[aria-hidden="false"] picture').evaluate(el => Math.abs(el.getBoundingClientRect().left))).toBeLessThan(2)
+		const before = await page.evaluate(() => scrollY)
+		await swipe('y')
+		await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 50)
+		await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+		await hero.getByRole('button', { name: 'Play hero banners' }).tap()
+		await expect(hero.locator('h1')).toContainText('A little gold.', { timeout: 7000 })
+		await hero.getByRole('button', { name: 'Pause hero banners' }).tap()
+	} finally { await context.close() }
 })

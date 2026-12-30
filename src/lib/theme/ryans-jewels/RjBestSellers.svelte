@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte'
+	import { onMount, untrack, type Snippet } from 'svelte'
 	import { Pause, Play } from '@lucide/svelte'
 	import { visibleCarousel } from '$lib/core/actions/visible-carousel.js'
 	import AutoScroll from 'embla-carousel-auto-scroll'
@@ -35,6 +35,8 @@
 	const autoScroll = AutoScroll({ speed: 1, startDelay: 1500, playOnInit: false, stopOnMouseEnter: true, stopOnInteraction: true })
 	const carouselConfig = { options: { loop: true, align: 'start' as const }, plugins: [autoScroll] }
 	let section: HTMLElement
+	// Keep supplied SSR cards; defer cards fetched later until their row is near the viewport.
+	let renderCards = $state(untrack(() => products.length > 0))
 	let visible = $state(true)
 	let paused = $state(false)
 	let hovered = $state(false)
@@ -51,8 +53,12 @@
 		}
 		updatePreference()
 		preference.addEventListener('change', updatePreference)
-		const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => visible = entries.some((entry) => entry.isIntersecting), { rootMargin: '120px' }) : null
-		observer?.observe(section)
+		const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
+			visible = entries.some((entry) => entry.isIntersecting)
+			if (visible) renderCards = true
+		}, { rootMargin: '400px' }) : null
+		if (observer) observer.observe(section)
+		else renderCards = true
 		return () => { preference.removeEventListener('change', updatePreference); observer?.disconnect() }
 	})
 
@@ -93,6 +99,7 @@
 	class="rj-bestsellers"
 	class:has-ribbon={!!badgeLabel}
 	aria-labelledby={headingId}
+	aria-busy={loading}
 	onmouseenter={() => hovered = true}
 	onmouseleave={() => hovered = false}
 	ontouchstart={() => touching = true}
@@ -110,7 +117,7 @@
 			</div>
 		</div>
 
-		{#if items.length}
+		{#if items.length && renderCards}
 			<div
 				class="rj-bestsellers-viewport"
 				use:visibleCarousel={carouselConfig}
@@ -124,8 +131,8 @@
 					{/each}
 				</div>
 			</div>
-		{:else if loading}
-			<div class="rj-bestsellers-skeletons" aria-busy="true">
+		{:else if loading || items.length}
+			<div class="rj-bestsellers-skeletons" class:deferred={!renderCards && !loading} aria-busy={loading}>
 				{#each Array(5) as _, i (i)}
 					<div class="rj-bestsellers-skeleton" aria-hidden="true"></div>
 				{/each}
@@ -191,6 +198,8 @@
 		background: var(--rj-surface, #f4f4f4);
 		animation: rj-bestsellers-pulse 1.4s ease-in-out infinite;
 	}
+
+	.rj-bestsellers-skeletons.deferred .rj-bestsellers-skeleton { animation: none; }
 
 	@keyframes rj-bestsellers-pulse {
 		0%,

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
+	import { Pause, Play } from '@lucide/svelte'
 	import { snowfallEnabled } from './snowfall.js'
 	import * as Carousel from '$lib/components/ui/carousel'
 	import type { CarouselAPI } from '$lib/components/ui/carousel/context.js'
@@ -12,16 +13,20 @@
 	]
 	const imageRoot = '/ryans-jewels/home/christmas/'
 	let api = $state<CarouselAPI>()
-	let activeIndex = $state(0), paused = $state(true), hovered = $state(false), focused = $state(false), hidden = $state(false), touching = $state(false), reducedMotion = $state(false)
+	let activeIndex = $state(0), paused = $state(true), hovered = $state(false), focused = $state(false), hidden = $state(false), touching = $state(false), reducedMotion = $state(false), visible = $state(true)
 
 	onMount(() => {
 		const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
 		const updatePreference = () => { reducedMotion = preference.matches; if (preference.matches) paused = true }
 		const updateVisibility = () => hidden = document.hidden
-		updatePreference(); updateVisibility(); paused = preference.matches
+		updatePreference(); updateVisibility()
+		paused = preference.matches || window.matchMedia('(max-width: 639px), (pointer: coarse)').matches
 		preference.addEventListener('change', updatePreference)
 		document.addEventListener('visibilitychange', updateVisibility)
-		return () => { preference.removeEventListener('change', updatePreference); document.removeEventListener('visibilitychange', updateVisibility) }
+		const hero = document.getElementById('ryans-home-hero')
+		const observer = globalThis.IntersectionObserver ? new IntersectionObserver(entries => visible = entries.some(entry => entry.isIntersecting)) : null
+		if (hero) observer?.observe(hero)
+		return () => { observer?.disconnect(); preference.removeEventListener('change', updatePreference); document.removeEventListener('visibilitychange', updateVisibility) }
 	})
 	$effect(() => {
 		const carousel = api
@@ -31,7 +36,7 @@
 		return () => { carousel.off('select', select); carousel.off('reInit', select) }
 	})
 	$effect(() => {
-		if (!api || paused || hovered || focused || hidden || touching) return
+		if (!api || paused || hovered || focused || hidden || touching || !visible) return
 		const timer = window.setInterval(() => api?.scrollNext(reducedMotion), 3500)
 		return () => window.clearInterval(timer)
 	})
@@ -52,7 +57,7 @@
 	id="ryans-home-hero"
 	class={slides[activeIndex]?.holiday ? "rj-hero rh-hero is-holiday-active" : "rj-hero rh-hero"} opts={{ loop: true, align: 'start' }} setApi={(value) => api = value}
 	data-testid="hero-section" aria-label="Featured Christmas jewelry" aria-describedby="rh-hero-instructions" tabindex="0" onkeydown={navigate}
-	onmouseenter={() => hovered = true} onmouseleave={() => hovered = false}
+	onpointerover={(event: PointerEvent) => { if (event.pointerType !== 'touch') hovered = !(event.target instanceof Element && event.target.closest('.rh-hero-motion-toggle')) }} onpointerleave={() => hovered = false}
 	onfocusin={() => focused = true} onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) focused = false }}
 	ontouchstart={() => touching = true} ontouchend={() => touching = false} ontouchcancel={() => touching = false}
 >
@@ -98,7 +103,7 @@
 			{/each}
 		</div>
 	{/if}
-	<button class="rh-hero-motion-toggle" type="button" onclick={() => { paused = !paused; focused = false }}>{paused ? 'Play hero banners' : 'Pause hero banners'}</button>
+	<button class="rh-hero-motion-toggle" type="button" aria-label={paused ? 'Play hero banners' : 'Pause hero banners'} onclick={() => { paused = !paused; focused = false; hovered = false }}>{#if paused}<Play size={16} aria-hidden="true" />{:else}<Pause size={16} aria-hidden="true" />{/if}<span>{paused ? 'Play hero banners' : 'Pause hero banners'}</span></button>
 </Carousel.Root>
 
 <style>
@@ -126,7 +131,11 @@
 	.rh-hero-secondary { color: var(--rj-ink, #404040); text-decoration: underline !important; text-decoration-color: var(--rj-gold, #cca646); text-underline-offset: 6px; text-decoration-thickness: 1px !important; }
 	.rh-hero-caption { position: absolute; right: var(--rj-page-gutter, 80px); bottom: 25px; margin: 0; padding: 6px 10px; border-radius: 4px; background: rgb(255 255 255 / 92%); color: #404040; font-size: 12px; }
 	.rh-hero-motion-toggle { position: absolute; z-index: 3; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-	.rh-hero-motion-toggle:focus-visible { top: 16px; left: 24px; width: auto; height: auto; padding: 10px 16px; clip-path: none; background: #fff; color: #281b18; outline: 2px solid #8b6b29; }
+	.rh-hero-motion-toggle:focus-visible { display: inline-flex; align-items: center; gap: 8px; top: 16px; left: 24px; width: auto; height: auto; padding: 10px 16px; clip-path: none; background: #fff; color: #281b18; outline: 2px solid #8b6b29; }
+	@media (max-width: 639px), (pointer: coarse) {
+		.rh-hero-motion-toggle, .rh-hero-motion-toggle:focus-visible { display: grid; place-items: center; top: 16px; right: 16px; left: auto; width: 44px; height: 44px; padding: 0; border: 1px solid var(--rj-rule, #e1d6be); border-radius: 50%; clip-path: none; background: rgb(255 255 255 / 96%); color: var(--rj-ink, #404040); }
+		.rh-hero-motion-toggle span { display: none; }
+	}
 	.rh-hero-actions a:focus-visible { outline: 2px solid #8b6b29; outline-offset: 3px; }
 	@media (max-width: 1100px) {
 		:global(.rh-hero) { min-height: 520px; height: 57vw; }

@@ -121,12 +121,38 @@ describe('Ryan four-banner hero', () => {
 	})
 	it('pauses for hover, keyboard focus and a hidden tab, then resumes', async () => {
 		const { api, region } = await mountHero()
-		await fireEvent.mouseEnter(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(0)
-		await fireEvent.mouseLeave(region); await elapse(3500); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.pointerOver(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(0)
+		await fireEvent.pointerLeave(region); await elapse(3500); expect(api.selectedScrollSnap()).toBe(1)
 		await fireEvent.focusIn(region); await elapse(7000); expect(api.selectedScrollSnap()).toBe(1)
 		await fireEvent.focusOut(region, { relatedTarget: null }); await elapse(3500); expect(api.selectedScrollSnap()).toBe(2)
 		documentHidden = true; document.dispatchEvent(new Event('visibilitychange')); await tick(); await elapse(7000); expect(api.selectedScrollSnap()).toBe(2)
 		documentHidden = false; document.dispatchEvent(new Event('visibilitychange')); await tick(); await elapse(3500); expect(api.selectedScrollSnap()).toBe(3)
+	})
+	it('starts mobile banners paused while preserving explicit play and manual navigation', async () => {
+		vi.stubGlobal('matchMedia', vi.fn((query: string) => query.includes('pointer: coarse') ? { ...preference, matches: true } : preference))
+		const { api, region } = await mountHero()
+		await elapse(10000); expect(api.selectedScrollSnap()).toBe(0)
+		await fireEvent.pointerOver(region)
+		await fireEvent.click(screen.getByRole('button', { name: 'Play hero banners' }))
+		await fireEvent.pointerOver(screen.getByRole('button', { name: 'Pause hero banners' }).querySelector('svg')!)
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(1)
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause hero banners' }))
+		await fireEvent.keyDown(region, { key: 'ArrowRight' }); await tick()
+		expect(api.selectedScrollSnap()).toBe(2)
+	})
+	it('pauses an offscreen hero and resumes when it returns', async () => {
+		let observeHero: (entries: any[]) => void = () => {}
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(private callback: (entries: any[]) => void) {}
+			observe(target: HTMLElement) { if (target.id === 'ryans-home-hero') observeHero = this.callback }
+			disconnect() {}
+		})
+		const { api } = await mountHero()
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(1)
+		observeHero([{ isIntersecting: false }]); await tick()
+		await elapse(10000); expect(api.selectedScrollSnap()).toBe(1)
+		observeHero([{ isIntersecting: true }]); await tick()
+		await elapse(3500); expect(api.selectedScrollSnap()).toBe(2)
 	})
 	it('starts paused for reduced motion and keeps manual navigation available', async () => {
 		preference.matches = true

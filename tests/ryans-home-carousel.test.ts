@@ -68,6 +68,31 @@ describe('Ryan homepage continuous product scrolling', () => {
 		vi.unstubAllGlobals()
 	})
 
+	it('defers fetched cards until the row approaches and keeps them mounted afterward', async () => {
+		const callbacks = new Map<Element, (entries: any[]) => void>()
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(private callback: (entries: any[]) => void) {}
+			observe(target: Element) { callbacks.set(target, this.callback) }
+			disconnect() {}
+		})
+		const { container, rerender } = render(RjBestSellers, { products: [], loading: true })
+		await rerender({ products, loading: false })
+		const section = container.querySelector('.rj-bestsellers')!
+		expect(section).toHaveAttribute('aria-busy', 'false')
+		expect(container.querySelectorAll('.rj-tile')).toHaveLength(0)
+		expect(container.querySelector('.rj-bestsellers-skeletons')).toHaveClass('deferred')
+		callbacks.get(section)!([{ isIntersecting: true }]); await tick()
+		expect(container.querySelectorAll('.rj-tile')).toHaveLength(products.length)
+		callbacks.get(section)!([{ isIntersecting: false }]); await tick()
+		expect(container.querySelectorAll('.rj-tile')).toHaveLength(products.length)
+	})
+	it('renders fetched cards when IntersectionObserver is unavailable', async () => {
+		vi.stubGlobal('IntersectionObserver', undefined)
+		const { container, rerender } = render(RjBestSellers, { products: [], loading: true })
+		await rerender({ products, loading: false })
+		expect(container.querySelectorAll('.rj-tile')).toHaveLength(products.length)
+	})
+
 	async function mountReviews() {
 		const result = render(CustomerReviews)
 		const viewport = result.container.querySelector('.reviews-viewport') as HTMLElement
