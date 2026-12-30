@@ -1,4 +1,6 @@
 import type { Handle } from '@sveltejs/kit'
+import { sequence } from '@sveltejs/kit/hooks'
+import { handleHomepageCache } from '$lib/server/homepage-cache.js'
 import { StoreService } from '$lib/core/services/index.js'
 import { applySecurityHeaders } from '$lib/server/security-headers.js'
 import { env } from '$env/dynamic/public'
@@ -30,7 +32,7 @@ export const init = async () => {
 	}
 }
 
-export const handle: Handle = async ({ event, resolve }) => {
+const handleStore: Handle = async ({ event, resolve }) => {
 	const url = new URL(event.request.url)
 	const isLocalOrIP = isLocalOrIpAddress(url.hostname)
 	const isRyansHomepage =
@@ -54,7 +56,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		let storeDetails = cachedStore
 		storeDetails ||= await new StoreService(event.fetch).getStoreByIdOrDomain({ storeId: requestedStoreId, domain })
 		if (!storeDetails?.id) throw new Error('Hooks: Store not found.')
-		// ponytail: process-local cache; public homepage ISR handles cross-instance caching.
+		// shortcut: process-local store cache, use a shared cache when running multiple instances.
 		if (!cachedStore) storeDetailsCache = { key: cacheKey, expiresAt: Date.now() + STORE_CACHE_TTL_MS, value: storeDetails }
 		event.locals.storeDetails = storeDetails
 		if (!isRyansHomepage && storeIdFromCookie !== storeDetails.id) event.cookies.set('litekart_store_id', storeDetails.id, { path: '/' })
@@ -72,6 +74,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// response.headers.set('x-litekart-store', storeDetailsCache?.id || '')
 	return response
 }
+
+export const handle = sequence(handleHomepageCache, handleStore)
 
 // Simplified error handler that strips stack trace information
 export function handleError({ error, event }) {
