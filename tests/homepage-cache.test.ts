@@ -23,7 +23,7 @@ it('caches only successful anonymous homepage HTML and returns independent respo
 it('bypasses cookies, authorization, queries, other pages, hosts and writes', async () => {
 	const resolve = vi.fn(async () => html())
 	await handler({ event: event(), resolve })
-	const cases = [event('/', { cookie: 'connect.sid=customer' }), event('/', { cookie: 'analytics=visitor' }), event('/', { authorization: 'Bearer test' }), event('/?campaign=test'), event('/checkout'), event('/my'), event('/', {}, 'POST'), event('/', {}, 'HEAD'), event('https://another.example/')]
+	const cases = [event('/', { cookie: 'connect.sid=customer' }), event('/', { cookie: 'analytics=visitor' }), event('/', { authorization: 'Bearer test' }), event('/?campaign=test'), event('/checkout'), event('/my'), event('/', {}, 'POST'), event('/', {}, 'HEAD'), event('https://another.example/'), event('https://ryan.varnijewels.com:444/')]
 	for (const request of cases) expect((await handler({ event: request, resolve })).headers.has('X-Ryan-Homepage-Cache')).toBe(false)
 	expect(resolve).toHaveBeenCalledTimes(1 + cases.length)
 })

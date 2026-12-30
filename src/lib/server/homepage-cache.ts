@@ -30,7 +30,7 @@ async function render(event: RequestEvent, resolve: Resolve) {
 // shortcut: process-local public page cache, use a shared cache when running multiple instances.
 export const handleHomepageCache: Handle = async ({ event, resolve }) => {
 	if (
-		event.request.method !== 'GET' || event.url.hostname !== 'ryan.varnijewels.com' ||
+		event.request.method !== 'GET' || event.url.hostname !== 'ryan.varnijewels.com' || event.url.port ||
 		event.url.pathname !== '/' || event.url.search ||
 		event.request.headers.has('cookie') || event.request.headers.has('authorization')
 	) return resolve(event)
