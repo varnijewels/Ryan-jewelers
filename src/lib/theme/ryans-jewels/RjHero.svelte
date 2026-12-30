@@ -12,7 +12,7 @@
 		{ label: 'Holiday collection', holiday: true, image: 'red-velvet-edit-v2/desktop.webp', mobile: 'red-velvet-edit-v2/mobile.webp', tablet: 'red-velvet-edit-v2/tablet.webp', compact: 'red-velvet-edit-v2/compact.webp', smallTablet: 'red-velvet-edit-v2/small-tablet.webp', smallMobile: 'red-velvet-edit-v2/small-mobile.webp', alt: 'Ryan diamond rings, halo earrings and a gold leaf pendant arranged on rich red velvet for Christmas', eyebrow: 'The Christmas gift edit', title: 'Gifts to remember.', accent: 'Moments to treasure.', description: 'Thoughtful gifts. Unforgettable moments.', primary: 'Shop rings', href: '/products?categories=engagement', secondary: 'Shop earrings', secondaryHref: '/products?categories=women', caption: 'Little treasures. Beautifully given.' }
 	]
 	const imageRoot = '/ryans-jewels/home/christmas/'
-	const firstMobileSrcset = `${imageRoot}${slides[0].mobile.replace('.webp', '-480.avif')} 480w, ${imageRoot}${slides[0].mobile.replace('.webp', '-768.avif')} 768w, ${imageRoot}${slides[0].mobile.replace('.webp', '.avif')} 960w`
+	const firstMobileSrcset = `${imageRoot}${slides[0].mobile.replace('.webp', '-480.avif')} 480w, ${imageRoot}${slides[0].mobile.replace('.webp', '-768-q55.avif')} 768w, ${imageRoot}${slides[0].mobile.replace('.webp', '.avif')} 960w`
 	let api = $state<CarouselAPI>()
 	let activeIndex = $state(0), paused = $state(true), hovered = $state(false), focused = $state(false), hidden = $state(false), touching = $state(false), reducedMotion = $state(false), visible = $state(true)
 
