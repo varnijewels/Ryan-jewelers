@@ -128,25 +128,20 @@
 			window.removeEventListener('pageshow', resetScroll)
 		}
 	})
-
-	onMount(() => {
-		if (!themeFontsUrl) return
-		const stylesheet = document.createElement('link')
-		stylesheet.rel = 'stylesheet'
-		stylesheet.href = themeFontsUrl
-		document.head.append(stylesheet)
-		return () => stylesheet.remove()
-	})
 </script>
 
 <svelte:head>
 	<link rel="icon" href={data?.store?.favicon || '/favicon.png'} />
 	{#if nonIndexablePath}<meta name="robots" content="noindex, follow" />{/if}
 	{#if themeFontsUrl}
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-		<link rel="preload" as="style" href={themeFontsUrl} />
-		<noscript><link href={themeFontsUrl} rel="stylesheet" /></noscript>
+		{#if data?.theme?.name === 'ryans-jewels'}
+			<link rel="preload" as="font" type="font/woff2" href="/ryans-jewels/fonts/figtree-normal-latin.woff2" crossorigin="anonymous" />
+			<link rel="preload" as="font" type="font/woff2" href="/ryans-jewels/fonts/castoro-normal-latin.woff2" crossorigin="anonymous" />
+		{:else}
+			<link rel="preconnect" href="https://fonts.googleapis.com" />
+			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+		{/if}
+		<link href={themeFontsUrl} rel="stylesheet" />
 	{/if}
 	{#if data?.store?.plugins?.headerScripts?.active}
 		{@html data?.store?.plugins?.headerScripts?.html}

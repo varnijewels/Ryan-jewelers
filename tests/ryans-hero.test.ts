@@ -68,11 +68,21 @@ describe('Ryan four-banner hero', () => {
 		expect(photos).toHaveLength(4)
 		expect(photos.slice(0, 3).map(photo => photo.getAttribute('src')?.split('/').pop())).toEqual(['christmas-gifting-white-gold-v2.webp', 'christmas-ring-white-gold-v3.webp', 'christmas-pendant-white-gold-v1.webp'])
 		for (const photo of photos) expect(existsSync(new URL('../static' + photo.getAttribute('src'), import.meta.url))).toBe(true)
-		for (const source of container.querySelectorAll('picture source')) expect(existsSync(new URL('../static' + source.getAttribute('srcset'), import.meta.url))).toBe(true)
+		for (const source of container.querySelectorAll('picture source')) {
+			for (const candidate of source.getAttribute('srcset')!.split(', ')) expect(existsSync(new URL('../static' + candidate.split(' ')[0], import.meta.url))).toBe(true)
+		}
 		expect(photos[0]).toHaveAttribute('fetchpriority', 'high')
 		expect(photos[0]).not.toHaveAttribute('loading', 'lazy')
 		for (const photo of photos.slice(1)) { expect(photo).toHaveAttribute('loading', 'lazy'); expect(photo).toHaveAttribute('fetchpriority', 'low') }
 		expect(screen.getAllByRole('img')).toHaveLength(1)
+	})
+	it('preloads the same responsive first photo that mobile browsers select', async () => {
+		const { container } = await mountHero()
+		const source = container.querySelector('picture source[type="image/avif"]')!
+		const preload = document.head.querySelector('link[rel="preload"][media="(max-width: 639px)"]')!
+		expect(preload.getAttribute('imagesrcset')).toBe(source.getAttribute('srcset'))
+		expect(preload).toHaveAttribute('imagesizes', '100vw')
+		expect(source.getAttribute('srcset')).toMatch(/480w, .*768w, .*960w/)
 	})
 	it('uses a responsive photographic composition in the fourth banner without inventing a discount', async () => {
 		const { container, region, api } = await mountHero()

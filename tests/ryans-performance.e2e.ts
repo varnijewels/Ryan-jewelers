@@ -12,8 +12,13 @@ test('defers offscreen work while preserving carousel and video controls', async
 	await page.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
 		? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
 	await page.setViewportSize({ width: 390, height: 900 })
-	await page.goto('/', { waitUntil: 'commit' })
+	const response = await page.goto('/', { waitUntil: 'commit' })
+	expect(await response!.text()).toMatch(/<link[^>]+href="\/ryans-jewels\/fonts\/fonts\.css"[^>]+rel="stylesheet"/)
+	await expect(page.locator('head link[rel="stylesheet"][href="/ryans-jewels/fonts/fonts.css"]')).toHaveCount(1)
 	await expect(page.locator('.rh-hero-title').first()).toBeVisible({ timeout: 30000 })
+	await page.evaluate(() => document.fonts.ready)
+	expect(await page.evaluate(() => ['400 16px Figtree', '400 40px Castoro', 'italic 400 40px Castoro', '400 20px "Inria Serif"'].every(font => document.fonts.check(font)))).toBe(true)
+	expect(await page.evaluate(() => performance.getEntriesByType('resource').filter(resource => /fonts\.(googleapis|gstatic)\.com/.test(resource.name)))).toEqual([])
 	await expect(page.locator('.rj-page-loader')).toBeHidden({ timeout: 15000 })
 	await expect(page.locator('.rj-bestsellers').first()).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
 	await expect(page.locator('.rj-bestsellers-skeletons[aria-busy="true"]')).toHaveCount(0)
@@ -145,9 +150,10 @@ test('mobile hero keeps touch swipes, vertical scrolling and explicit autoplay w
 		const swipe = async (axis: 'x' | 'y') => {
 			const box = (await hero.locator('.rh-hero-slide[aria-hidden="false"] picture').boundingBox())!
 			const x = box.x + box.width * .8, y = box.y + box.height * .8
+			const distance = (axis === 'x' ? box.width : box.height) * .65
 			await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
 			for (let step = 1; step <= 8; step++) {
-				await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - (axis === 'x' ? step * 25 : 0), y: y - (axis === 'y' ? step * 25 : 0) }] })
+				await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - (axis === 'x' ? distance * step / 8 : 0), y: y - (axis === 'y' ? distance * step / 8 : 0) }] })
 				await page.waitForTimeout(20)
 			}
 			await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
