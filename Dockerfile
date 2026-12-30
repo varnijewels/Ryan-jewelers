@@ -6,13 +6,13 @@ LABEL author="Swadesh Behera"
 # Set the working directory inside the container
 WORKDIR /usr/app
 
-# Copy package.json and package-lock.json (if available) to the working directory
-COPY package*.json ./
+# Keep production dependencies identical to the verified local build
+COPY package.json bun.lock ./
 
-RUN npm install -g bun
+RUN npm install -g bun@1.3.14
 
 # Install dependencies
-RUN bun i
+RUN bun install --frozen-lockfile
 
 # Copy the rest of your application's source code to the working directory
 COPY . .
