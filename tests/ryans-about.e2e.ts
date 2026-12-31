@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 const output = 'output/about-refinement-2026-12-30'
 
 test.beforeEach(async ({ page, context }) => {
-	await context.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+	await context.route('**/api/**', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
 		? route.continue()
 		: route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
 	await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -167,16 +167,18 @@ test('workshop video plays with native controls on desktop and mobile without Ja
 
 	const mobile = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })
 	try {
-		await mobile.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+		await mobile.route('**/api/**', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
 			? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
 		const mobilePage = await mobile.newPage()
 		await mobilePage.goto(new URL('/about-us', page.url()).href, { waitUntil: 'domcontentloaded' })
 		const mobileVideo = mobilePage.getByLabel('Ryan Jewelers workshop video', { exact: true })
 		await mobileVideo.scrollIntoViewIfNeeded()
 		await mobileVideo.tap()
-		// Native controls live in the browser's closed shadow DOM.
-		const bounds = await mobileVideo.boundingBox()
-		await mobileVideo.tap({ position: { x: 24, y: bounds!.height - 48 } })
+		if (await mobileVideo.evaluate((el: HTMLVideoElement) => el.paused)) {
+			// Native controls live in the browser's closed shadow DOM.
+			const bounds = await mobileVideo.boundingBox()
+			await mobileVideo.tap({ position: { x: 24, y: bounds!.height - 48 } })
+		}
 		await expect.poll(() => mobileVideo.evaluate((el: HTMLVideoElement) => !el.paused && el.readyState >= 2)).toBe(true)
 		expect(await mobileVideo.evaluate((el: HTMLVideoElement) => el.muted && el.loop && el.playsInline)).toBe(true)
 		expect(await mobilePage.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)

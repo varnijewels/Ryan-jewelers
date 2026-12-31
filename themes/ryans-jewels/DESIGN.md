@@ -369,4 +369,5 @@ No new media asset, dependency or shared player change.
 
 Verified locally: production build, the three existing About layout/navigation/typography
 checks, decoded frame progression, keyboard Play/Pause and actual Pixel 7 touch playback
-with JavaScript disabled. The live playback check follows automatic deployment.
+with JavaScript disabled. All four local About checks pass, and the live desktop/mobile
+playback check passes. API writes are intercepted while media requests stream normally.
