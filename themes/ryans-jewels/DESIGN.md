@@ -355,3 +355,16 @@ responsive/length metrics and build/test logs. Earlier About screenshots are pre
 
 Limits: Chrome only; no Safari/Firefox, real form writes, deployment or full-site QA repeat.
 Full repository typecheck baseline remains outside this markup/CSS-only refinement.
+
+
+## About Us workshop playback — 2026-12-31
+
+Replace the static workshop poster in Made personal with the existing RjSocialClip player
+and existing local MP4. Preserve the poster, crop, frame, caption, typography and responsive
+heights. Reuse muted inline playback, visible Play/Pause, lazy video loading, offscreen pause
+and reduced-motion behavior. Focused About browser checks cover actual decoded playback,
+keyboard controls, mobile autoplay, reduced motion and offscreen pause.
+
+Verified: production build and all four focused About browser checks pass. The video
+actually decodes and advances time; manual/keyboard controls, mobile autoplay, lazy loading,
+reduced motion, offscreen pause, responsive layout and landing-page typography pass.
