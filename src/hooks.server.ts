@@ -64,8 +64,8 @@ const handleStore: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event, {
 		filterSerializedResponseHeaders: (name) => name === 'content-type',
-		// ponytail: preload route nodes only; restore chunk preloads if slow-network hydration becomes noticeable.
-		preload: ({ type, path }) => !isRyansHomepage || type !== 'js' || path.includes('/nodes/')
+		// Let the preloaded hero image use the first bandwidth; the normal bootstrap still loads all JavaScript.
+		preload: ({ type }) => !isRyansHomepage || type !== 'js'
 	})
 	if (noindexPrefixes.some((prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))) {
 		response.headers.set('X-Robots-Tag', 'noindex, follow')
