@@ -3,6 +3,7 @@
 	import type { Page } from '$lib/core/types/index.js'
 	import { SeoHeader } from '$lib/core/components/index.js'
 	import Blocks from '$lib/components/page-blocks/blocks.svelte'
+	import RjSocialClip from '$lib/theme/ryans-jewels/RjSocialClip.svelte'
 	import { ryanContact } from '$lib/theme/ryans-jewels/contact-content.js'
 	import { ryansSeoText } from '$lib/theme/ryans-jewels/seo.js'
 
@@ -118,9 +119,8 @@
 				</ol>
 				<a class="about-link" href="/custom">Explore custom design <ArrowUpRight size={16} strokeWidth={1.3} aria-hidden="true" /></a>
 			</div>
-			<figure class="about-personal-photo">
-				<!-- svelte-ignore a11y_media_has_caption (Silent workshop footage is described below.) -->
-				<video class="about-personal-video" src="/ryans-jewels/custom/design-workshop-banner-v1.mp4" poster="/ryans-jewels/custom/design-workshop-poster-v1.webp" aria-label="Ryan Jewelers workshop video" aria-describedby="about-workshop-description" controls muted loop playsinline preload="none" width="1440" height="800"></video>
+			<figure class="about-personal-photo" aria-describedby="about-workshop-description">
+				<div class="about-personal-video"><RjSocialClip src="/ryans-jewels/custom/design-workshop-banner-v1.mp4" poster="/ryans-jewels/custom/design-workshop-poster-v1.webp" label="Ryan Jewelers workshop video" badge="" /></div>
 				<p class="sr-only" id="about-workshop-description">Silent close-up footage of a gold ring being worked on at a jeweler’s bench.</p>
 				<figcaption><span>The beauty is in the details.</span><span>One conversation at a time.</span></figcaption>
 			</figure>
@@ -261,7 +261,8 @@
 	.rj-about .about-personal-steps h3 { margin-top: 0; }
 	.about-personal-steps p { max-width: 46ch; margin-top: 8px; color: var(--about-muted); font-size: 14px; line-height: 1.8; }
 	.about-personal-photo { padding: 12px; border: 1px solid var(--about-line); border-radius: 12px; background: #f8f6f0; }
-	.about-personal-video { display: block; width: 100%; height: 550px; border-radius: 8px; object-fit: cover; object-position: 42% 50%; }
+	.about-personal-video { position: relative; width: 100%; height: 550px; overflow: hidden; border-radius: 8px; }
+	.about-personal-video :global(video), .about-personal-video :global(.clip-poster) { object-position: 42% 50%; }
 	.about-personal-photo figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 16px 8px 6px; color: var(--about-muted); font-size: 12px; line-height: 1.6; }
 
 	@media (max-width: 1100px) {

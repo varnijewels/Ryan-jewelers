@@ -34,6 +34,7 @@ export const init = async () => {
 
 const handleStore: Handle = async ({ event, resolve }) => {
 	const url = new URL(event.request.url)
+	const isHealthCheck = url.pathname === '/health'
 	const isLocalOrIP = isLocalOrIpAddress(url.hostname)
 	const isRyansHomepage =
 		url.pathname === '/' && (isLocalOrIP || url.hostname === 'ryan.varnijewels.com' || env.PUBLIC_STOREFRONT_THEME === 'ryans-jewels')
@@ -43,10 +44,10 @@ const handleStore: Handle = async ({ event, resolve }) => {
 
 	const storeId = env.PUBLIC_LITEKART_STORE_ID
 	const storeIdFromCookie = event.cookies.get('litekart_store_id')
-	if (!isRyansHomepage && storeId && storeIdFromCookie !== storeId) {
+	if (!isHealthCheck && !isRyansHomepage && storeId && storeIdFromCookie !== storeId) {
 		event.cookies.set('litekart_store_id', storeId, { path: '/' })
 	}
-	if (!url.pathname.startsWith('/api')) {
+	if (!isHealthCheck && !url.pathname.startsWith('/api')) {
 		const domain = env.PUBLIC_LITEKART_DOMAIN || url.hostname
 		const requestedStoreId = storeId || storeIdFromCookie
 		const cacheKey = requestedStoreId || domain

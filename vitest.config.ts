@@ -32,6 +32,7 @@ export default defineConfig({
 		alias: {
 			'kitcommerce.config': resolve('./kitcommerce.config.ts'),
 			'$env/dynamic/private': resolve('./tests/mocks/private-env.ts'),
+			'$env/dynamic/public': resolve('./tests/mocks/public-env.ts'),
 			'$app/navigation': resolve('./tests/mocks/checkout-navigation.ts'),
 			'$app/state': resolve('./tests/mocks/checkout-page.ts'),
 			'$app/environment': resolve('./tests/mocks/app-environment.ts'),

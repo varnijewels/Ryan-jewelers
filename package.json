@@ -25,7 +25,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "GIT_SHA=\"${GIT_SHA:-$(node -e 'process.stdout.write(require(\"node:crypto\").randomUUID())')}\" vite build",
 		"preview": "vite preview",
 		"start": "vite preview",
 		"lint": "prettier --check . && eslint .",
