@@ -359,12 +359,14 @@ Full repository typecheck baseline remains outside this markup/CSS-only refineme
 
 ## About Us workshop playback — 2026-12-31
 
-Replace the static workshop poster in Made personal with the existing RjSocialClip player
-and existing local MP4. Preserve the poster, crop, frame, caption, typography and responsive
-heights. Reuse muted inline playback, visible Play/Pause, lazy video loading, offscreen pause
-and reduced-motion behavior. Focused About browser checks cover actual decoded playback,
-keyboard controls, mobile autoplay, reduced motion and offscreen pause.
+Replace the static workshop poster in Made personal with the existing local MP4 using
+native video controls. Native controls keep Play available independently of client
+hydration. Preserve the poster, frame, crop, caption, typography and responsive heights.
 
-Verified: production build and all four focused About browser checks pass. The video
-actually decodes and advances time; manual/keyboard controls, mobile autoplay, lazy loading,
-reduced motion, offscreen pause, responsive layout and landing-page typography pass.
+Use preload=none, inline muted playback and looping. Playback starts with the visitor's
+Play action; no autoplay. Describe the silent footage with associated screen-reader text.
+No new media asset, dependency or shared player change.
+
+Verified locally: production build, the three existing About layout/navigation/typography
+checks, decoded frame progression, keyboard Play/Pause and actual Pixel 7 touch playback
+with JavaScript disabled. The live playback check follows automatic deployment.

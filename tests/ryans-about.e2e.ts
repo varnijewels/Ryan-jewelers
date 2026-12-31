@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, devices } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 
 const output = 'output/about-refinement-2026-12-30'
@@ -21,7 +21,7 @@ test('theme, imagery and responsive layout', async ({ page }) => {
 	await expect(about.getByRole('heading', { level: 1 })).toHaveText('Jewelry is personal.So are we.')
 	await expect(about.locator('.about-service')).toHaveCount(3)
 	await expect(about.locator('img:not([aria-hidden="true"])')).toHaveCount(5)
-	await expect(about.locator('.about-personal-video video')).toHaveCount(1)
+	await expect(about.locator('video.about-personal-video')).toHaveCount(1)
 	await expect(about.getByRole('heading', { name: 'The little things make it personal.' })).toBeVisible()
 	await expect(about.getByRole('heading', { name: 'Your idea. A piece of your own.' })).toBeVisible()
 	await expect(about.locator('.about-personal-steps li')).toHaveCount(3)
@@ -148,38 +148,40 @@ test('uses the landing page font styles and sizes', async ({ page, context }) =>
 })
 
 
-test('workshop video supports manual playback, mobile autoplay and offscreen pause', async ({ page }) => {
+test('workshop video plays with native controls on desktop and mobile without JavaScript', async ({ page, browser }) => {
 	const video = page.getByLabel('Ryan Jewelers workshop video', { exact: true })
-	const play = page.getByRole('button', { name: 'Play Ryan Jewelers workshop video', exact: true })
-	const pause = page.getByRole('button', { name: 'Pause Ryan Jewelers workshop video', exact: true })
 	await expect(video).toHaveAttribute('preload', 'none')
-	await expect(video).not.toHaveAttribute('src', /.+/)
-	await video.scrollIntoViewIfNeeded()
-	await expect(play).toBeVisible()
-	await expect(video).not.toHaveAttribute('src', /.+/)
-	await play.click()
+	await expect(video).toHaveAttribute('controls', '')
 	await expect(video).toHaveAttribute('src', '/ryans-jewels/custom/design-workshop-banner-v1.mp4')
-	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => ({ playing: !el.paused, loaded: el.readyState >= 2, hidden: document.hidden, error: el.error?.message || null }))).toEqual({ playing: true, loaded: true, hidden: false, error: null })
+	await expect(video).toHaveAttribute('poster', '/ryans-jewels/custom/design-workshop-poster-v1.webp')
+	await expect(video).toHaveAttribute('aria-describedby', 'about-workshop-description')
+	await video.scrollIntoViewIfNeeded()
+	expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true)
+	await video.focus()
+	await page.keyboard.press('Space')
+	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.readyState >= 2)).toBe(true)
 	const time = await video.evaluate((el: HTMLVideoElement) => el.currentTime)
 	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(time)
-	await expect(video).toHaveClass(/ready/)
-	await pause.click()
-	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true)
-	await play.focus()
-	await page.keyboard.press('Enter')
-	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(false)
-	await page.locator('.rj-about h1').scrollIntoViewIfNeeded()
+	await page.keyboard.press('Space')
 	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true)
 
-	await page.emulateMedia({ reducedMotion: 'no-preference' })
-	await page.setViewportSize({ width: 390, height: 900 })
-	await page.goto('/about-us', { waitUntil: 'commit' })
-	await expect(page.locator('.rj-about h1')).toBeVisible({ timeout: 30000 })
-	await expect(page.locator('.rj-page-loader')).toBeHidden({ timeout: 15000 })
-	await expect(video).not.toHaveAttribute('src', /.+/)
-	await video.scrollIntoViewIfNeeded()
-	await expect.poll(() => video.evaluate((el: HTMLVideoElement) => ({ playing: !el.paused, loaded: el.readyState >= 2, hidden: document.hidden, error: el.error?.message || null }))).toEqual({ playing: true, loaded: true, hidden: false, error: null })
-	expect(await video.evaluate((el: HTMLVideoElement) => el.muted && el.loop && el.playsInline)).toBe(true)
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-	await page.locator('.about-personal-photo').screenshot({ path: output + '/workshop-video-mobile.png' })
+	const mobile = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false })
+	try {
+		await mobile.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+			? route.continue() : route.fulfill({ status: 503, json: { message: 'QA intercepted write' } }))
+		const mobilePage = await mobile.newPage()
+		await mobilePage.goto(new URL('/about-us', page.url()).href, { waitUntil: 'domcontentloaded' })
+		const mobileVideo = mobilePage.getByLabel('Ryan Jewelers workshop video', { exact: true })
+		await mobileVideo.scrollIntoViewIfNeeded()
+		await mobileVideo.tap()
+		// Native controls live in the browser's closed shadow DOM.
+		const bounds = await mobileVideo.boundingBox()
+		await mobileVideo.tap({ position: { x: 24, y: bounds!.height - 48 } })
+		await expect.poll(() => mobileVideo.evaluate((el: HTMLVideoElement) => !el.paused && el.readyState >= 2)).toBe(true)
+		expect(await mobileVideo.evaluate((el: HTMLVideoElement) => el.muted && el.loop && el.playsInline)).toBe(true)
+		expect(await mobilePage.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+		await mobilePage.locator('.about-personal-photo').screenshot({ path: test.info().outputPath('workshop-video-mobile.png') })
+	} finally {
+		await mobile.close()
+	}
 })
