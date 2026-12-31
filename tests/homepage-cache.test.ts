@@ -4,7 +4,7 @@ let handler: any
 const html = (text = 'public home') => new Response(text, { headers: { 'content-type': 'text/html', 'X-Content-Type-Options': 'nosniff' } })
 function event(path = '/', headers: Record<string, string> = {}, method = 'GET') {
 	const url = new URL(path, 'https://ryan.varnijewels.com')
-	return { url, locals: {} as any, request: new Request(url, { method, headers }), cookies: { getAll: () => [], set: vi.fn() } }
+	return { url, isDataRequest: false, locals: {} as any, request: new Request(url, { method, headers }), cookies: { getAll: () => [], set: vi.fn() } }
 }
 beforeEach(async () => { vi.resetModules(); vi.useFakeTimers(); vi.setSystemTime(0); handler = (await import('../src/lib/server/homepage-cache.js')).handleHomepageCache })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
@@ -92,4 +92,17 @@ it('rejects a store-cookie value that does not match the resolved public store',
 	const fresh = vi.fn(async () => html('fresh visitor'))
 	expect(await (await handler({ event: event(), resolve: fresh })).text()).toBe('fresh visitor')
 	expect(fresh).toHaveBeenCalledOnce()
+})
+
+
+it('keeps SvelteKit navigation JSON separate from cached homepage HTML', async () => {
+	await handler({ event: event(), resolve: async () => html() })
+	const request = event()
+	request.isDataRequest = true
+	const resolve = vi.fn(async () => Response.json({ type: 'data', nodes: [] }))
+	const response = await handler({ event: request, resolve })
+	expect(response.headers.get('content-type')).toContain('application/json')
+	expect(await response.json()).toEqual({ type: 'data', nodes: [] })
+	expect(resolve).toHaveBeenCalledOnce()
+	expect((await handler({ event: event(), resolve })).headers.get('X-Ryan-Homepage-Cache')).toBe('HIT')
 })
