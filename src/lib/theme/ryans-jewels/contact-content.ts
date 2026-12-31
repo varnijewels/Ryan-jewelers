@@ -16,3 +16,21 @@ export const ryanContact = {
 	source: 'https://www.theryanjewelers.com/contact-us.htm',
 	hoursSource: 'https://www.yellowpages.com/salisbury-md/mip/ryan-jewelers-577854804'
 }
+
+export const ryanContactPage = {
+	eyebrow: 'Ryan Jewelers · Salisbury, Maryland',
+	title: 'A little guidance.',
+	titleAccent: 'A lot of care.',
+	intro: 'A question about a piece, a custom idea, or a little help with your order. Every conversation starts with you.',
+	image: {
+		src: '/ryans-jewels/store/store-interior.webp',
+		alt: 'Jewelry displays and counters inside Ryan Jewelers in Salisbury',
+		width: 700,
+		height: 560
+	},
+	help: [
+		{ title: 'A quick question?', label: 'Explore our FAQs', href: '/faqs' },
+		{ title: 'Waiting on something?', label: 'Track your order', href: '/order-tracking' },
+		{ title: 'A piece needs care?', label: 'Discover our services', href: '/services' }
+	]
+}

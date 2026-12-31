@@ -192,3 +192,166 @@ gift 27×31 + 17×19 at +19/+12, all 8 menu labels present, no broken images.
 shared components are additive prop changes, not restyles) — logic preservation was verified by
 inspection instead: all `$effect`/`onMount`/`onDestroy`/`bind:`/transition/snippet blocks and the
 original default triggers are intact.
+
+
+## Contact Us redesign — 2026-12-30
+
+Reference: the current Ryan landing page, rather than a Figma frame. Keep Castoro headings,
+Figtree body text, white space, forest green (#28332c / #293b2d), warm ivory (#f8f6f0),
+muted gold (#87672c), and restrained hairline borders.
+
+Scope: restyle the existing Contact Us route behind the Ryan theme guard. Preserve the
+existing ContactUsRenderer, field bindings, validation, submission, loading/error/success
+states, SEO, and other themes' existing markup. Shared business facts remain in ryanContact;
+page copy/assets/help links live alongside it in contact-content.ts. No new dependencies,
+route, or component.
+
+Sections:
+1. Breadcrumb and editorial split masthead: “A little guidance. A lot of care.”
+2. A numbered message form beside a showroom postcard with real photograph, phone,
+   address, and directions. Clear required fields, associated errors, readable green CTA,
+   disabled pending state, and an accessible success confirmation.
+3. Store hours with the existing Eastern Time / holiday note.
+4. Three quiet quick-help links: FAQs, order tracking, and jewelry services.
+
+Asset: /ryans-jewels/store/store-interior.webp (700 × 560), an existing real showroom photo.
+Keep existing header/footer and optional CMS content.
+
+Responsive: landing-page gutters of 80px desktop, 32px tablet, and 24px mobile.
+Two columns above 900px; stack form then showroom below. Stack fields and hours where
+space requires it. Minimum 48px inputs/CTA, 16px input text, visible keyboard focus,
+no overflow at 320px, and reduced-motion support.
+
+Verification: production build, restyle guard, focused browser checks for validation,
+mocked successful submission, loading, failed submission/retry, real contact links,
+font/contrast and responsive screenshots at 1920/1440/744/390/320. Inspect screenshots.
+Never send a real contact email during testing. Record any baseline check limitations.
+
+Verified: production build and restyle guard passed. Three Chrome browser tests passed,
+covering contact facts/links, native required checks, renderer validation, disabled pending
+fields/CTA, exact submission payload, success, failure with preserved values, and retry.
+At 1920/1440/744/390/320px: no horizontal overflow or broken page images, Castoro/Figtree
+confirmed, inputs 50px, and CTA text contrast 13.12:1. Desktop/mobile screenshots inspected.
+The .e2e.ts suffix keeps these Playwright tests out of Vitest's .test/.spec discovery.
+
+Run focused browser checks (preview on port 3100):
+npx playwright test --config output/contact-redesign-2026-12-30/playwright.config.ts
+
+Limitations: no real message/email sent. Svelte check retains the existing baseline of
+738 errors / 332 warnings, including four pre-existing extensionless UI import diagnostics
+on this route; no new diagnostics. The installed Prettier Svelte plugin fails with
+“getVisitorKeys is not a function”; no dependency changes were made. Source diff/whitespace
+and production compilation were checked directly.
+
+Existing shared regression checks also passed: 11 tests across Ryan critical links and homepage layout.
+
+
+## About Us redesign — 2026-12-30
+
+Reference: the current landing page and redesigned Contact Us page. The user has asked for a
+new About UI. Recompose the existing Ryan branch in the existing route; preserve the script,
+SEO, service destinations, CMS Blocks, shared contact facts and non-Ryan fallback.
+
+Design: a warm editorial brand story with a split ivory hero and two jewelry photographs,
+rather than the existing title followed by a large store banner. Follow with a quiet numbered
+section index, real store story, a forest-green craft/services section, and an inviting
+store-visit panel. No invented founding dates, statistics, reviews or team profiles.
+
+1. Structure: existing src/routes/(legal)/about-us/+page.svelte only; reuse the current services
+   array, ryanContact, SEO and Blocks. No new component, dependency, data flow or shared style.
+2. Markup: breadcrumb; hero with jewelry/contact CTAs and image collage; existing three anchor
+   destinations; story with real storefront image; craft photo and three service links; optional
+   CMS layouts; store photo, real address/phone, directions and Contact Us link.
+3. Styling: existing Castoro / Figtree fonts, forest #28332c / #293b2d, ink #292f29, ivory
+   #f8f6f0 and gold #87672c. Use the landing page's 80 / 32 / 24px gutters, 48px CTAs,
+   understated 4–12px image radii, hairlines and visible focus. Scope all styles to this page.
+4. Interactions: native navigation and anchors, hover/focus feedback; retain external map
+   new-tab and rel attributes. No added asynchronous actions or animations.
+5. Responsive: desktop split hero and story, three service columns; tablet stack below 900px;
+   mobile one-column content and services, a carefully cropped hero collage, and stacked CTAs.
+   Preserve reading order and avoid horizontal overflow down to 320px.
+6. Optimization/verification: existing local WebP/JPEG assets with dimensions and lazy loading
+   below the fold. Build, restyle preservation check, focused responsive browser tests,
+   image/font/contrast/keyboard/anchor and CTA checks, and screenshot inspection at desktop,
+   tablet and mobile. No checkout or real contact writes needed.
+
+Assets: about/oval-pear-lifestyle-v3.webp and gold-huggie-lifestyle-v3.webp (1122×1402);
+store/salisbury-storefront-wide-v1.webp (2400×1800); custom/design-sketch-banner.jpg
+(736×981); store/store-interior.webp (700×560). All already available in the Ryan theme.
+
+Verified: production build, source whitespace check and restyle guard passed. A byte/text
+comparison confirms the original script (including service data), SEO and non-Ryan fallback
+are unchanged. Both focused Chrome browser tests pass.
+
+At 1920/1440/1024/744/390/320px: no horizontal overflow, all five page images loaded with
+alt text, Castoro headings/service titles and Figtree body confirmed, both primary CTAs
+are 48px tall with 13.12:1 text contrast. All three section anchors settle at visible
+destinations on desktop and mobile. Keyboard focus, service/contact/maps/phone targets,
+and navigation to the existing redesigned Contact page passed. Desktop, tablet and mobile
+screenshots were inspected; cropped detail images hide the sticky header only for capture.
+
+Run: npx playwright test --config output/about-redesign-2026-12-30/playwright.config.ts
+Artifacts: output/about-redesign-2026-12-30/ (screenshots, responsive metrics, build/test logs).
+
+Limitations: Chrome verification only; no Safari/Firefox run or deployment. Full repository
+typecheck was not repeated for this markup/CSS change; the existing baseline issues remain
+documented in the Contact Us verification above. No real form writes were made.
+
+
+## About Us length and typography refinement — 2026-12-30
+
+User direction: make the page a little longer and more deliberately composed, while using
+the website's existing font styles and sizes. Add useful content rather than empty space.
+Keep the current hero, story, services, visit, SEO, CMS Blocks, script and other-theme fallback.
+
+Before editing, measured the current landing page at 1920/1440/1024/744/390/320px. Typography
+reference is the regular first homepage slide plus the “Have something in mind?” section:
+- Castoro 400 hero: clamp(45px, 4.25vw, 78px)/1.13; <=1100 clamp(36px, 4.8vw, 50px);
+  <=639 clamp(35px, 9vw, 46px)/1.12. Keep the same italic accent only on the hero.
+- Castoro 400 section headings: clamp(30px, 2.65vw, 46px)/1.22; <=639 29px.
+  All About section headings use this same rule; remove per-section size variants.
+- Figtree hero description: 16px/1.75, <=639 line-height 1.6; section copy uses the existing
+  15px/1.75 and 14px mobile body treatment. Buttons/links use the homepage 14px scale.
+- Small headings use the home store's computed Figtree 400 20px (18px tablet, 20px mobile),
+  with the same -.015em letter spacing. Primary CTA line-height matches the homepage 1.65.
+No new typeface, decorative handwriting, oversized numerals or unrelated font treatment.
+
+Scope and structure: existing About route, existing focused browser test and this design doc.
+1. Add “The Ryan approach” after the store story: three concise principles about listening,
+   exploring details and continued jewelry care, with quiet rules and aligned typography.
+2. Add “Made personal” after craft/services: a framed existing workshop photograph beside
+   three useful conversation steps and a link to the existing custom-design page.
+3. Extend the section index to four destinations; use a 2×2 layout on mobile. Renumber visit
+   to 04. Preserve maps/phone/contact/service destinations and existing CMS position.
+4. Refine photo framing, rhythm and captions with existing ivory/green/gold tokens. Keep
+   80/32/24px gutters, existing CTA/focus styles and native anchor behavior.
+5. Stack new content below 900px; avoid overflow at 320px. Retain useful reading order.
+6. Verify build/restyle guard, desktop/tablet/mobile screenshots, increased content length,
+   keyboard/anchor/link checks, and computed font family/style/size parity with the live
+   local landing page. Preserve earlier screenshots in the previous output directory.
+
+Additional existing asset: /ryans-jewels/custom/design-workshop-poster-v1.webp (1440×800).
+Use as a static workshop detail with accurate alt text, not a claimed team portrait.
+Baseline measurements and verification: output/about-refinement-2026-12-30/.
+
+Verified: build, restyle guard, whitespace check and all three Chrome browser tests pass.
+At 1920/1440/1024/744/390/320px, computed font family, size, weight, style, line-height and
+letter spacing match the current landing page for the hero, hero accent, every section
+heading, every small heading, hero description and primary CTA. Small headings now follow
+the website's rendered Figtree treatment. The hero's decorative letter was replaced by the
+existing location icon.
+
+All six images load; no horizontal overflow; native links, keyboard focus, four section
+anchors and navigation to Contact Us pass. New desktop/mobile section screenshots inspected.
+At 1440px the About article is about 1,187px longer; at 390px about 2,078px longer.
+The increase comes from the two new content sections and typography alignment.
+
+Original script, SEO and other-theme fallback remain unchanged. No new dependencies or
+shared typography changes. Existing Contact Us implementation is preserved.
+
+Run: npx playwright test --config output/about-refinement-2026-12-30/playwright.config.ts
+Artifacts: output/about-refinement-2026-12-30/ includes screenshots, baseline/parity typography,
+responsive/length metrics and build/test logs. Earlier About screenshots are preserved.
+
+Limits: Chrome only; no Safari/Firefox, real form writes, deployment or full-site QA repeat.
+Full repository typecheck baseline remains outside this markup/CSS-only refinement.
